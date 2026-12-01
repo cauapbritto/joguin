@@ -182,11 +182,10 @@ class TitleScene(_MenuScene):
             self.ui.text(screen, "FECHE A OUTRA JANELA DO JOGO E ABRA DE NOVO", theme.XS, theme.MUTED,
                          (W - 16, H - 14), anchor="bottomright")
         else:
-            hint = server.firewall_hint()
+            hint = server.firewall_line()
             if hint:
-                # Linux com o firewall (ufw) ligado e nenhum celular chegou até agora
-                self.ui.text(screen, "CELULAR NÃO CONECTA? FIREWALL LIGADO, NO TERMINAL: " + hint,
-                             theme.XS, theme.BRASS,
+                # firewall ligado (ufw no Linux, Windows Defender) e nenhum celular chegou até agora
+                self.ui.text(screen, hint, theme.XS, theme.BRASS,
                              (W - 16, H - 42), anchor="bottomright")
             self.ui.text(screen, "CELULAR COMO CONTROLE:", theme.XS, theme.FAINT, (W - 16, H - 28), anchor="bottomright")
             self.ui.text(screen, self.game.base_url, theme.XS, theme.MUTED, (W - 16, H - 14), anchor="bottomright")

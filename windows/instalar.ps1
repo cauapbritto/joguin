@@ -45,7 +45,7 @@ Titulo "Soul Strike - Instalação"
 Write-Host "   Pasta: $Raiz"
 
 # 1. Python ------------------------------------------------------------------
-Titulo "[1/5] Python 3.10 a 3.13"
+Titulo "[1/6] Python 3.10 a 3.13"
 $python = Encontrar-Python
 if (-not $python -and $NoWindows -and (Get-Command winget -ErrorAction SilentlyContinue)) {
     Write-Host "   Instalando o Python 3.11 do python.org pelo winget..."
@@ -65,7 +65,7 @@ if (-not $python) {
 Ok ("Python encontrado: " + ($python -join " "))
 
 # 2. Ambiente virtual --------------------------------------------------------
-Titulo "[2/5] Ambiente virtual (.venv)"
+Titulo "[2/6] Ambiente virtual (.venv)"
 if (Test-Path $PythonVenv) {
     Ok "Ambiente já existe, reaproveitando"
 } else {
@@ -77,7 +77,7 @@ if (Test-Path $PythonVenv) {
 }
 
 # 3. pip atualizado (usa os certificados do Windows: resolve redes com proxy) --
-Titulo "[3/5] Atualizando o pip"
+Titulo "[3/6] Atualizando o pip"
 # O pip 24.2 ou mais novo usa os certificados do Windows, o que resolve as redes que
 # interceptam HTTPS (faculdade, empresa). Sem internet o pip diz "já instalado" e
 # termina SEM erro, então conferimos a versão.
@@ -98,7 +98,7 @@ $versaoPip = & $PythonVenv -c "import pip; print(pip.__version__)"
 Ok "pip atualizado (versão $versaoPip)"
 
 # 4. Bibliotecas ---------------------------------------------------------------
-Titulo "[4/5] Instalando as bibliotecas"
+Titulo "[4/6] Instalando as bibliotecas"
 & $PythonVenv -m pip install -r requirements.txt
 if ($LASTEXITCODE -ne 0) {
     Aviso "Falhou. Tentando de novo sem verificar o certificado do PyPI (redes com proxy)..."
@@ -117,8 +117,21 @@ if ($LASTEXITCODE -ne 0) {
 }
 Ok "Bibliotecas instaladas e funcionando"
 
-# 5. Atalho na Área de Trabalho --------------------------------------------------
-Titulo "[5/5] Atalho"
+# 5. Firewall (o celular entra pela porta 5000) ----------------------------------
+Titulo "[5/6] Firewall do Windows (controle pelo celular)"
+if ($NoWindows) {
+    Write-Host "   O Windows vai pedir permissão de administrador: clique em SIM."
+    Write-Host "   Sem isso o celular fica carregando e não abre o controle."
+    & $PythonVenv -c "import sys; from soulstrike.net import firewall_win as f; sys.exit(f.unlock_now())"
+    if ($LASTEXITCODE -eq 0) {
+        Ok "Porta 5000 liberada (site e app Android)"
+    } else {
+        Aviso "Firewall não liberado. Se o celular não conectar, aperte F8 no menu do jogo."
+    }
+}
+
+# 6. Atalho na Área de Trabalho --------------------------------------------------
+Titulo "[6/6] Atalho"
 if ($NoWindows) {
     try {
         $area = [Environment]::GetFolderPath("Desktop")
@@ -140,6 +153,5 @@ if ($NoWindows) {
 
 Titulo "Instalação concluída!"
 Write-Host "   Abra o 'Soul Strike' (atalho na Área de Trabalho ou SoulStrike.bat)."
-Write-Host "   Na primeira vez o Windows pode perguntar se libera o acesso à rede:"
-Write-Host "   libere, é o servidor do controle pelo celular."
+Write-Host "   Celular não conecta? Aperte F8 no menu do jogo e clique em SIM no aviso do Windows."
 Encerrar 0

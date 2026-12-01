@@ -521,6 +521,18 @@ def firewall_hint():
     return f"sudo ufw allow {config.WEB_PORT}" if _ufw_cache else None
 
 
+def firewall_line():
+    """Frase do menu quando o celular provavelmente está barrado pelo firewall (ou None).
+
+    Linux com o ufw ligado: o comando para o terminal. Windows: o F8, que libera de uma vez.
+    """
+    cmd = firewall_hint()
+    if cmd:
+        return "CELULAR NÃO CONECTA? FIREWALL LIGADO, NO TERMINAL: " + cmd
+    from . import firewall_win
+    return firewall_win.hint(remote_seen)
+
+
 def start_in_background():
     def run():
         global start_error
