@@ -190,11 +190,10 @@ class LobbyScene(_MenuScene):
             reacoes.draw_for(screen, self.ui, slot, rect.centerx, rect.y + 4)
         hot = self.button.collidepoint(pygame.mouse.get_pos())
         _button(screen, self.ui, self.button, "CONTINUAR", hot or (self.ticks // 40) % 2 == 0)
-        fw = server.firewall_hint() if not connected else None
+        fw = server.firewall_line() if not connected else None
         if fw and (self.ticks // 120) % 2:
-            # Linux com o firewall ligado: sem liberar a porta, o celular nunca abre a página
-            self.ui.text(screen, f"CELULAR NÃO ABRE? FIREWALL LIGADO, NO TERMINAL: {fw}", theme.XS,
-                         theme.BRASS, (W // 2, 470))
+            # firewall ligado (Linux ou Windows): sem liberar a porta, o celular nunca abre a página
+            self.ui.text(screen, fw, theme.XS, theme.BRASS, (W // 2, 470))
         else:
             self.ui.text(screen, f"OU ABRA {self.game.base_url}/?player=N", theme.XS, theme.FAINT, (W // 2, 470))
         items = [("ENTER", "CONTINUAR"), ("B / ESC", "VOLTAR")]

@@ -133,6 +133,9 @@ class Game:
                     self.toggle_fullscreen()
                 elif event.key == pygame.K_F3:
                     self.show_fps = not self.show_fps
+                elif event.key == pygame.K_F8:
+                    from .net import firewall_win
+                    firewall_win.unlock()       # Windows: libera o celular no firewall (aviso de administrador)
             self.gamepads.handle(event)
         held, pressed = hub.poll()
         axes = hub.axes()

@@ -12,6 +12,14 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.63.3": [
+        {"title": "CELULAR NO WINDOWS", "scene": "controle", "tv": "celular_novo", "lines": [
+            "Celular não abre o controle no Windows? Aperte F8 no menu e clique em SIM no aviso do Windows.",
+            "O jogo libera sozinho a porta 5000 no firewall (site e app Android), em rede privada ou pública.",
+            "Também apaga o bloqueio que o Windows grava quando o aviso de rede é fechado ou fica escondido atrás do jogo.",
+            "O INSTALAR.bat agora já faz essa liberação durante a instalação.",
+        ]},
+    ],
     "1.63.2": [
         {"title": "APP ACHA O JOGO", "scene": "controle", "tv": "celular_novo", "lines": [
             "O PROCURAR NA REDE do app confere primeiro os computadores que você já usou (do VOLTAR AO... e do DIGITAR).",
