@@ -504,12 +504,14 @@
     try { localStorage.setItem(HUD_PREFIX + hudName, JSON.stringify(hud)); } catch (e) { /* ignora */ }
   }
 
-  // TÊNIS (etapa 1): o mesmo arco do futebol, só com o GOLPE (os outros golpes chegam depois)
+  // TÊNIS: o mesmo arco do futebol com os nomes dos golpes (MARCAR e SUPER ficam escondidos)
+  var TENNIS_LABELS = { attack: "GOLPE", special: "BALÃO", dribble: "CURTA", dodge: "MERGULHO" };
   function tennisPad(on) {
     document.querySelectorAll(".soccer-only .pb").forEach(function (b) {
-      if (b.dataset.act === "attack") {
+      var name = TENNIS_LABELS[b.dataset.act];
+      if (name) {
         if (!b.dataset.soccerLabel) b.dataset.soccerLabel = b.dataset.label || (b.querySelector(".pbl") || b).textContent;
-        b.dataset.label = on ? "GOLPE" : b.dataset.soccerLabel;
+        b.dataset.label = on ? name : b.dataset.soccerLabel;
         var lbl = b.querySelector(".pbl");
         if (lbl) lbl.textContent = b.dataset.label;
       } else {

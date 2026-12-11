@@ -295,10 +295,10 @@ MODE_TEXT = {
     "cinema": ("Reveja as histórias da campanha inteira, do prólogo no Templo Gelado até o fim na Mansão do "
                "Carimbo, com os selos de zerado de cada dificuldade.",
                "QUALQUER UM"),
-    "tenis1": ("Primeira versão do TÊNIS, para testar: um contra um numa quadra de saibro, contra a CPU ou o P2. "
-               "Aperte o GOLPE na hora certa; o X no chão mostra onde a bola vai quicar e, com a assistência alta, "
-               "o boneco é puxado para o lugar de bater. O saque é com a barrinha: o 1º toque joga a bola para "
-               "cima e o 2º, no alto, saca. Placar NORMAL (set até 4 games) ou RELÂMPAGO (até 11) nas regras.",
+    "tenis1": ("TÊNIS em teste: um contra um numa quadra de saibro, contra a CPU ou o P2. Aperte o GOLPE na hora "
+               "certa; o X no chão mostra onde a bola vai quicar. Segure e solte o GOLPE para a CHAPADA; BALÃO, "
+               "CURTINHA e MERGULHO ficam nos botões do PASSE, do COLADO e do CORTE. Bola alta perto da rede vira "
+               "SMASH. Placar NORMAL (set até 4 games) ou RELÂMPAGO (até 11) nas regras.",
                "1 OU 2 JOGADORES"),
     "luta": ("Um contra um de lado, no Coliseu, com os lutadores altos: soco, chute, golpe FORTE com a arma de "
              "perto, defesa segurando para trás, ESPECIAL (1 carga) e SUPER (3 cargas). Melhor de 3 rounds de 60 "

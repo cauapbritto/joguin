@@ -12,6 +12,16 @@ sofá é a assistência:
 O saque usa uma barrinha como a do arremesso do basquete: o 1º toque joga a bola para cima e o
 2º, perto do alto, saca. São 2 tentativas.
 
+Etapa 2, os golpes (nos botões do futebol, para os perfis do controle valerem sem nada novo):
+
+- GOLPE (o CHUTAR): golpe normal. Segurar e soltar na hora = CHAPADA, rápida e baixa (arriscada de
+  longe, boa contra bola alta ou curta);
+- BALÃO (o PASSE): bola alta e funda, que passa por cima de quem subiu à rede;
+- CURTA (o COLADO): curtinha com efeito, que cai logo depois da rede e quase não quica;
+- MERGULHO (o CORTE): pulo de peixinho que alcança bola longe, mas deixa no chão meio segundo;
+- SMASH: qualquer golpe numa bola alta (acima da altura normal da raquete) sai cravado;
+- VOLEIO: perto da rede o ímã ajuda a pegar a bola antes de ela quicar.
+
 As regras de ponto ficam em tenis_placar.py; aqui ficam a bola, a quadra, os golpes, a CPU e o
 desenho (quadra, raquete, marca no chão, placar de TV e a IARA de juíza).
 """
@@ -135,6 +145,20 @@ MISS_SCATTER = 230              # tempo muito ruim: a bola sai bem torta
 POINT_PAUSE = 100               # quadros entre o fim do ponto e o próximo saque
 FAULT_PAUSE = 55
 CPU_SERVE_WAIT = 45
+SMASH_Z = 150                   # bola acima da altura da raquete, até aqui: SMASH (mais alto passa por cima)
+NET_ZONE = 380                  # mais perto da rede que isso o ímã ajuda a pegar de voleio
+HOLD_CHAPADA = 12               # segurar o GOLPE tantos quadros vira carga de CHAPADA (sai ao soltar)
+HOLD_MAX = 150                  # segurando demais: a carga se perde
+DIVE_FRAMES = 12                # o mergulho voa tantos quadros
+DIVE_STEP = 11.0                # px por quadro no começo do mergulho (vai freando)
+DIVE_REACH = 60                 # o mergulho alcança tanto mais longe
+DIVE_DOWN = 30                  # depois fica no chão meio segundo
+DIVE_COOLDOWN = 24
+LOB_FRAMES = 104                # o balão fica tanto tempo no ar (alto: uns 270 px)
+DROP_FRAMES = 62                # a curtinha
+DROP_SPIN = (0.34, 0.45)        # efeito da curtinha: o quique guarda pouco da altura e da velocidade
+SHOT_NAMES = {"golpe": "GOLPE", "chapada": "CHAPADA", "balao": "BALÃO", "curta": "CURTINHA", "smash": "SMASH",
+              "mergulho": "MERGULHO", "voleio": "VOLEIO"}
 
 
 def _out_of_court(side, tx, ty):
@@ -183,7 +207,8 @@ def plan_shot(x0, y0, z0, tx, ty, speed, clearance=CLEARANCE, gravity=GRAVITY):
 
 
 def step_ball(s):
-    """Um quadro da bola (lista [x, y, z, vx, vy, vz]). Devolve True se quicou neste quadro.
+    """Um quadro da bola (lista [x, y, z, vx, vy, vz], e opcional o efeito: quanto o quique guarda
+    da altura e da velocidade). Devolve True se quicou neste quadro.
     A mesma conta serve para a bola de verdade e para a previsão (marca no chão e ímã)."""
     s[5] -= GRAVITY
     s[0] += s[3]
@@ -192,9 +217,10 @@ def step_ball(s):
     if s[2] <= 0:
         s[2] = 0.0
         if s[5] < -1.0:
-            s[5] = -s[5] * BOUNCE_KEEP
-            s[3] *= ROLL_KEEP
-            s[4] *= ROLL_KEEP
+            keep, roll = (s[6], s[7]) if len(s) > 7 else (BOUNCE_KEEP, ROLL_KEEP)
+            s[5] = -s[5] * keep
+            s[3] *= roll
+            s[4] *= roll
             return True
         s[5] = 0.0
         s[3] *= 0.96
@@ -202,9 +228,9 @@ def step_ball(s):
     return False
 
 
-def predict(x, y, z, vx, vy, vz, bounces=0, frames=260):
+def predict(x, y, z, vx, vy, vz, bounces=0, frames=260, spin=(BOUNCE_KEEP, ROLL_KEEP)):
     """Caminho da bola quadro a quadro até o 2º quique: [(x, y, z, quiques)]."""
-    s = [x, y, z, vx, vy, vz]
+    s = [x, y, z, vx, vy, vz, spin[0], spin[1]]
     out = []
     for _ in range(frames):
         if step_ball(s):
@@ -253,16 +279,21 @@ class TennisBall(Entity):
         self.squash = 0
         self.held_by = None             # quem segura (saque)
         self.trail = []
+        self.keep, self.roll = BOUNCE_KEEP, ROLL_KEEP       # efeito no quique (a curtinha quase não sobe)
+        self.hot = None                 # golpe forte (chapada, smash): o rastro fica vermelho
 
     @property
     def sort_y(self):
         return self.y + (4000 if self.z > config.BODY_HEIGHT else 0)
 
     def state(self):
-        return [self.x, self.y, self.z, self.vx, self.vy, self.vz]
+        return [self.x, self.y, self.z, self.vx, self.vy, self.vz, self.keep, self.roll]
 
     def set_state(self, s):
-        self.x, self.y, self.z, self.vx, self.vy, self.vz = s
+        self.x, self.y, self.z, self.vx, self.vy, self.vz = s[:6]
+
+    def set_spin(self, keep=BOUNCE_KEEP, roll=ROLL_KEEP):
+        self.keep, self.roll = keep, roll
 
     def update(self, match):
         pass                            # quem anda com a bola é a partida (TennisMatch._update_ball)
@@ -274,11 +305,12 @@ class TennisBall(Entity):
         shadow = pygame.Surface((sw, sh), pygame.SRCALPHA)
         pygame.draw.ellipse(shadow, (0, 0, 0, 100), shadow.get_rect())
         surf.blit(shadow, (gx - sw // 2, gy + 4 - sh // 2))
+        trail = (255, 120, 60) if self.hot else BALL_COLOR
         for i, (tx, ty) in enumerate(self.trail):
-            a = 30 + i * 18
-            dot = pygame.Surface((8, 8), pygame.SRCALPHA)
-            pygame.draw.circle(dot, (*BALL_COLOR, a), (4, 4), 3)
-            surf.blit(dot, (round(tx - camera.x) - 4, round(ty - camera.y) - 4))
+            a = 30 + i * 18 + (30 if self.hot else 0)
+            dot = pygame.Surface((10, 10), pygame.SRCALPHA)
+            pygame.draw.circle(dot, (*trail, a), (5, 5), 4 if self.hot else 3)
+            surf.blit(dot, (round(tx - camera.x) - 5, round(ty - camera.y) - 5))
         sx, sy = gx, gy - round(self.z)
         r = self.radius
         if self.squash:
@@ -332,6 +364,10 @@ class RacketLayer(Entity):
         if direction in ("frente", "costas"):
             dx, dy = (0.7 * facing, -0.7) if swing <= 0 else (dx, dy)
         k = f.draw_scale
+        if f.t_dive or f.t_down:            # mergulho: braço esticado na direção do pulo
+            ddx, ddy = f.t_dive_dir
+            hand = (sx + ddx * 22 * k, sy - 14 * k + ddy * 10 * k)
+            dx, dy = ddx * 0.9, -0.3 + ddy * 0.5
         handle = (hand[0] + dx * 10 * k, hand[1] + dy * 10 * k)
         head = (hand[0] + dx * 23 * k, hand[1] + dy * 23 * k)
         pygame.draw.line(surf, (40, 30, 26), hand, handle, 5)
@@ -378,6 +414,16 @@ class TennisMatch(Match):
             f.t_in = 0                  # golpes que caíram dentro
             f.t_serves = f.t_serves_in = 0      # saques e saques na caixa certa
             f.t_shots = f.t_shots_in = 0        # golpes do rali (sem o saque) e os que caíram dentro
+            f.t_kind = "golpe"          # golpe armado: golpe | chapada | balao | curta | mergulho
+            f.t_sweet = None            # quadro do ponto certo, visto no aperto (quique ou voleio)
+            f.t_hold = 0                # quadros segurando o GOLPE desde o aperto
+            f.t_hold_ok = False         # ainda pode virar chapada (não soltou antes da carga)
+            f.t_charging = False        # carregando a chapada (a raquetada sai ao soltar)
+            f.t_dive = 0                # quadros de mergulho no ar
+            f.t_dive_dir = (0.0, 0.0)
+            f.t_down = 0                # quadros no chão depois do mergulho
+            f.t_dive_cd = 0
+            f.t_kinds = {}              # quantos de cada golpe (chapada, balão, curtinha...)
             if setup.cpu:
                 self.controllers[f] = TennisAI(session.difficulty)
                 f.speed *= BALL_DIFFICULTIES[session.difficulty]["speed"]
@@ -397,6 +443,8 @@ class TennisMatch(Match):
         self.dead = False               # a bola não vale mais nada (ponto já decidido)
         self.mark = None                # (x, y): onde a bola vai quicar (marca no chão)
         self.ideal = None               # (x, y, quadro): ponto certo de rebater, do lado de quem recebe
+        self.path = []                  # caminho previsto da bola (o 1º ponto é o próximo quadro)
+        self.path_frame = 0             # quadro do 1º ponto do caminho
         self.rally = 0                  # golpes no ponto
         self.longest = 0
         self.banner = None              # (texto grande, texto pequeno, cor)
@@ -464,7 +512,12 @@ class TennisMatch(Match):
             f.facing = (float(TCourt.toward(f.side)), 0.0)
             f.t_armed = 0
             f.t_press = None
+            f.t_charging = f.t_hold_ok = False
+            f.t_dive = f.t_down = 0
         self.ball.held_by = srv
+        self.ball.set_spin()
+        self.ball.hot = None
+        self.path = []
         self.ball.vx = self.ball.vy = self.ball.vz = 0.0
         self.ball.trail.clear()
         self._hold_ball()
@@ -486,19 +539,79 @@ class TennisMatch(Match):
         self.ball.z = 40.0
 
     # ── botões ───────────────────────────────
-    def press(self, f, stick=(0.0, 0.0)):
-        """O botão de GOLPE: no saque lança e bate; no rali arma a raquetada."""
+    def press(self, f, stick=(0.0, 0.0), kind="golpe"):
+        """Um botão de golpe: no saque o GOLPE lança e bate; no rali arma a raquetada (`kind`: golpe,
+        balao ou curta). Segurar o GOLPE depois do aperto vira carga de chapada (ver hold)."""
         if self.state == "saque" and f is self.server and self.ball.held_by is f:
+            if kind != "golpe":
+                return False
             self.toss(f)
             return True
         if self.state == "lance" and f is self.server:
+            if kind != "golpe":
+                return False
             self.serve(f, stick)
             return True
-        if self.state != "rali" or f.t_armed > 0 or f.t_recover > 0:
+        if self.state != "rali" or f.t_armed > 0 or f.t_recover > 0 or f.t_charging or f.t_down or f.t_dive:
             return False
+        self._arm(f, stick, kind)
+        f.t_hold = 1
+        f.t_hold_ok = kind == "golpe"
+        return True
+
+    def _arm(self, f, stick, kind):
         f.t_armed = self.assist_of(f).window + SWING_LEAD + 2
         f.t_press = self.frame
         f.t_aim = stick
+        f.t_kind = kind
+        v = self.volley_point(f)
+        f.t_sweet = v[2] if v is not None else self.ideal[2] if self.ideal else None
+
+    def hold(self, f, held, stick=(0.0, 0.0)):
+        """Chamado a cada quadro com o GOLPE segurado ou não. Segurou além de HOLD_CHAPADA: a raquetada
+        espera (carga) e sai como CHAPADA quando soltar, com o tempo contado do soltar."""
+        if f.t_charging:
+            f.t_hold += 1
+            if held and f.t_hold < HOLD_MAX and self.state == "rali" and not self.dead:
+                return
+            f.t_charging = False
+            f.t_hold_ok = False
+            if not held and self.state == "rali" and not self.dead:
+                self._arm(f, stick, "chapada")
+            return
+        if not f.t_hold_ok:
+            return
+        if not held or f.t_armed <= 0:
+            f.t_hold_ok = False                 # soltou cedo: golpe normal
+            return
+        f.t_hold += 1
+        if f.t_hold >= HOLD_CHAPADA:
+            f.t_charging = True                 # a raquetada armada espera o soltar
+            f.t_armed = 0
+
+    def dive(self, f, stick=(0.0, 0.0)):
+        """MERGULHO: voa na direção do analógico (sem mexer, para a bola) e alcança mais longe; depois
+        fica no chão meio segundo."""
+        if self.state != "rali" or self.dead or f.t_dive or f.t_down or f.t_dive_cd:
+            return False
+        dx, dy = stick
+        if math.hypot(dx, dy) < 0.3:
+            spot = self.spot_for(f)
+            tx, ty = spot if spot is not None else (self.ball.x, self.ball.y)
+            dx, dy = tx - f.x, ty - f.y
+        d = math.hypot(dx, dy)
+        if d < 1:
+            dx, dy, d = float(TCourt.toward(f.side)), 0.0, 1.0
+        f.t_dive_dir = (dx / d, dy / d)
+        f.t_dive = DIVE_FRAMES
+        f.t_dive_cd = DIVE_COOLDOWN + DIVE_FRAMES + DIVE_DOWN
+        f.t_charging = f.t_hold_ok = False
+        if f.t_armed <= 0 and self.target == f.side:
+            self._arm(f, (0.0, 0.0), "mergulho")
+            f.t_armed = DIVE_FRAMES + 4
+        f.facing = f.t_dive_dir if abs(f.t_dive_dir[0]) > 0.2 else (float(TCourt.toward(f.side)), 0.0)
+        self.assets.play("dash", 0.35, at=f.x)
+        self.dust(f.x, f.y + FEET, 4)
         return True
 
     def toss(self, f):
@@ -568,7 +681,8 @@ class TennisMatch(Match):
             o.t_press = None
         b = self.ball
         b.trail.clear()
-        path = predict(b.x, b.y, b.z, b.vx, b.vy, b.vz)
+        path = predict(b.x, b.y, b.z, b.vx, b.vy, b.vz, spin=(b.keep, b.roll))
+        self.path, self.path_frame = path, self.frame + 1
         first = next((p for p in path if p[3] >= 1), None)
         self.mark = (first[0], first[1]) if first else None
         i = ideal_contact(path)
@@ -585,6 +699,19 @@ class TennisMatch(Match):
                 pass
 
     # ── o golpe no rali ──────────────────────
+    def reach_of(self, f):
+        return self.assist_of(f).reach + (DIVE_REACH if f.t_dive else 0)
+
+    def at_net(self, f):
+        return abs(f.x - TCourt.NET_X) <= NET_ZONE
+
+    def top_of(self, f):
+        """A raquete de `f` alcança até essa altura: pulando para o smash perto da rede ou depois do
+        quique; no mergulho e no fundo antes do quique, só a altura normal."""
+        if f.t_dive or (self.bounces == 0 and not self.at_net(f)):
+            return REACH_Z
+        return SMASH_Z
+
     def hittable(self, f):
         """A bola está ao alcance da raquete de `f` agora?"""
         b = self.ball
@@ -592,15 +719,24 @@ class TennisMatch(Match):
             return False
         if self.serving and self.bounces == 0:
             return False                       # o saque precisa quicar antes
-        if TCourt.side_of_x(b.x) != f.side or b.z > REACH_Z:
+        if TCourt.side_of_x(b.x) != f.side or b.z > self.top_of(f):
             return False
-        return math.hypot(b.x - f.x, b.y - (f.y + 4)) <= self.assist_of(f).reach
+        return math.hypot(b.x - f.x, b.y - (f.y + 4)) <= self.reach_of(f)
+
+    def _next_ball(self):
+        s = self.ball.state()
+        step_ball(s)
+        return s
 
     def _leaving(self, f):
         """A bola sai do alcance no próximo quadro?"""
-        s = self.ball.state()
-        step_ball(s)
-        return math.hypot(s[0] - f.x, s[1] - (f.y + 4)) > self.assist_of(f).reach or s[2] > REACH_Z
+        s = self._next_ball()
+        return math.hypot(s[0] - f.x, s[1] - (f.y + 4)) > self.reach_of(f) or s[2] > self.top_of(f)
+
+    def _closest(self, f):
+        """A bola está no ponto mais perto de `f` (no próximo quadro ela já se afasta)?"""
+        b, s = self.ball, self._next_ball()
+        return math.hypot(s[0] - f.x, s[1] - (f.y + 4)) >= math.hypot(b.x - f.x, b.y - (f.y + 4))
 
     def _try_contact(self, f):
         if f.t_armed <= 0:
@@ -608,7 +744,14 @@ class TennisMatch(Match):
         f.t_armed -= 1
         if self.hittable(f):
             sweet = self.ideal[2] if self.ideal else None
-            if sweet is None or self.frame >= sweet or self._leaving(f):
+            if f.t_kind == "mergulho" or f.t_dive:
+                self._strike(f)                             # mergulho: pega no que alcançar
+                return
+            if self.bounces == 0 and self.at_net(f):        # voleio ou smash: bate no ponto mais perto
+                if self._closest(f) or self._leaving(f):
+                    self._strike(f)
+                    return
+            elif sweet is None or self.frame >= sweet or self._leaving(f):
                 self._strike(f)
                 return
         if f.t_armed == 0:
@@ -617,18 +760,60 @@ class TennisMatch(Match):
 
     def timing_error(self, f):
         """Quadros de diferença entre o aperto e o aperto perfeito (negativo = cedo)."""
-        if self.ideal is None or f.t_press is None:
+        sweet = f.t_sweet if f.t_sweet is not None else self.ideal[2] if self.ideal else None
+        if sweet is None or f.t_press is None:
             return 0
-        return f.t_press - (self.ideal[2] - SWING_LEAD)
+        return f.t_press - (sweet - SWING_LEAD)
+
+    def volley_point(self, f):
+        """Perto da rede: o ponto do caminho antes do quique, ao alcance da raquete (até a altura do
+        smash), mais perto de `f` na direção da quadra. None se `f` está no fundo ou a bola só passa
+        alta. Devolve (x, y, quadro, z)."""
+        if self.state != "rali" or self.dead or self.target != f.side or not self.path:
+            return None
+        if not self.at_net(f):
+            return None
+        if self.serving:
+            return None
+        if self.mark is not None and abs(f.x - TCourt.NET_X) > abs(self.mark[0] - TCourt.NET_X) - 20:
+            return None                         # já está atrás do quique: rebate depois dele
+        best = None
+        for i, (x, y, z, bounces) in enumerate(self.path):
+            frame = self.path_frame + i
+            if bounces >= 1:
+                break
+            if frame <= self.frame or TCourt.side_of_x(x) != f.side or z > SMASH_Z or z < 6:
+                continue
+            gap = abs(x - f.x)
+            if best is None or gap < best[0]:
+                best = (gap, (x, y, frame, z))
+        if best is None or best[0] > 150:
+            return None                         # o lugar de pegar no ar fica longe: deixa quicar
+        return best[1]
+
+    def shot_kind(self, f):
+        """Qual golpe sai agora: smash numa bola alta, mergulho no ar, senão o que foi armado."""
+        if f.t_dive or f.t_kind == "mergulho":
+            return "mergulho"
+        if self.ball.z > REACH_Z:
+            return "smash"
+        return f.t_kind
 
     def _strike(self, f):
         b = self.ball
         err = self.timing_error(f)
         a = self.assist_of(f)
         window = a.window
+        kind = self.shot_kind(f)
         volley = self.bounces == 0
-        q = 0.7 if volley else 1 - abs(err) / window
+        if kind == "mergulho":
+            q = 0.4
+        elif volley:
+            q = max(0.35, 1 - abs(err) / (window * 1.5))     # no ar é reflexo: nunca erra só pelo tempo
+        else:
+            q = 1 - abs(err) / window
         f.t_armed = 0
+        f.t_charging = f.t_hold_ok = False
         f.t_swing_anim = SWING_ANIM
         f.t_recover = 6
         f.face(b)
@@ -637,46 +822,131 @@ class TennisMatch(Match):
         stick = getattr(f, "t_aim", (0.0, 0.0)) or (0.0, 0.0)
         margin = a.margin
         toward = TCourt.toward(s)
-        # profundidade: para a frente = funda, para trás = curta; sem mexer, funda
-        push = stick[0] * toward
-        depth = 0.78 if push > 0.4 else 0.4 if push < -0.4 else 0.62
+        foe = self.side_player(r)
+        away = -1 if foe.y > TCourt.MID_Y else 1
         base = TCourt.baseline(r)
-        tx = TCourt.NET_X + (base - TCourt.NET_X) * depth
         half = TCourt.HALF - margin
+        # profundidade: para a frente = funda, para trás = curta; sem mexer, a de cada golpe
+        push = stick[0] * toward
+        aimed = abs(stick[1]) > 0.3 or abs(push) > 0.4
+        spin = (BOUNCE_KEEP, ROLL_KEEP)
+        clearance = CLEARANCE
+        flight = None                       # quadros no ar (balão e curtinha), em vez da velocidade
+        risk = 1.0
+        spread_k = 1.0
+        if kind == "balao":
+            depth = 0.86 - 0.3 * (1 - max(0.0, q))          # balão ruim cai curto (e dá smash)
+            flight = LOB_FRAMES * (0.78 + 0.22 * max(0.0, q))
+            risk = 0.6
+        elif kind == "curta":
+            depth = 0.16 + 0.3 * (1 - max(0.0, q))          # curtinha ruim fica comprida e quica alto
+            flight = DROP_FRAMES
+            good = max(0.0, q)
+            spin = (DROP_SPIN[0] + (BOUNCE_KEEP - DROP_SPIN[0]) * (1 - good),
+                    DROP_SPIN[1] + (ROLL_KEEP - DROP_SPIN[1]) * (1 - good))
+            clearance = 6
+            risk = 1.3
+        elif kind == "smash":
+            depth = 0.55
+            clearance = 0
+            risk = 0.5
+        elif kind == "mergulho":
+            depth = 0.62
+            clearance = CLEARANCE + 24
+            risk = 0.5
+        elif kind == "chapada":
+            depth = 0.74
+            clearance = 4
+            close = abs(b.x - TCourt.NET_X) < 420
+            risk = 0.8 if (b.z >= 50 or close or volley) else 1.8      # forte contra bola alta ou curta
+            spread_k = 1.2
+        else:
+            depth = 0.78 if push > 0.4 else 0.4 if push < -0.4 else 0.62
+        if kind in ("balao", "smash", "chapada", "mergulho") and abs(push) > 0.4:
+            depth = min(0.9, depth + 0.12) if push > 0 else max(0.25, depth - 0.25)
+        tx = TCourt.NET_X + (base - TCourt.NET_X) * depth
         if abs(stick[1]) > 0.3:
             ty = TCourt.MID_Y + half * max(-1.0, min(1.0, stick[1]))
+        elif kind == "smash":
+            ty = TCourt.MID_Y + away * half * 0.85
+        elif kind == "mergulho":
+            ty = TCourt.MID_Y + away * half * 0.2
         else:
-            foe = self.side_player(r)
-            away = -1 if foe.y > TCourt.MID_Y else 1
             ty = TCourt.MID_Y + away * half * 0.55
         tx = min(max(tx, min(base, TCourt.NET_X) + margin), max(base, TCourt.NET_X) - margin)
+        if kind == "curta":                 # a curtinha pode cair perto da rede (a margem é do fundo)
+            tx = TCourt.NET_X + (base - TCourt.NET_X) * depth
         # o erro: tempo muito ruim sempre erra; no resto, a chance cresce com o tempo ruim
-        miss = q < 0 or random.random() < a.risk * (1 - q) ** 2
-        spread = a.scatter * (1 - max(0.0, q))
+        miss = q < 0 or random.random() < a.risk * risk * (1 - q) ** 2
+        spread = a.scatter * spread_k * (1 - max(0.0, q))
         ang = random.uniform(0, math.tau)
         k = random.random()
         tx += math.cos(ang) * spread * k
         ty += math.sin(ang) * spread * k
         if miss:
             tx, ty = _out_of_court(r, tx, ty)
-        # perfeito e mirando: bola bem mais rápida (é assim que sai o winner)
-        aimed = abs(stick[1]) > 0.3 or abs(push) > 0.4
-        speed = BASE_SPEED * (0.8 + 0.25 * max(0.0, q) + (0.22 if q > 0.85 and aimed else 0.0))
-        z0 = min(max(b.z, 16.0), 80.0)
-        clearance = -12 if miss and random.random() < 0.4 else CLEARANCE
+            if kind == "curta" and random.random() < 0.6:
+                tx, ty = TCourt.NET_X + toward * 30, ty     # curtinha errada morre na rede
+        z0 = min(max(b.z, 16.0), SMASH_Z if kind == "smash" else 80.0)
+        if flight is not None:
+            dist = math.hypot(tx - b.x, ty - b.y)
+            speed = dist / flight
+        else:
+            mult = {"chapada": 1.34, "smash": 1.75, "mergulho": 0.72}.get(kind, 1.0)
+            speed = BASE_SPEED * mult * (0.8 + 0.25 * max(0.0, q) + (0.22 if q > 0.85 and aimed else 0.0))
+        if miss and random.random() < 0.4:
+            clearance = -12
         b.vx, b.vy, b.vz, _ = plan_shot(b.x, b.y, z0, tx, ty, speed, clearance=clearance)
         b.z = z0
+        b.set_spin(*spin)
+        b.hot = kind if kind in ("chapada", "smash") else None
+        if volley and self.hitter is not None and self.hitter != s and not self.serving:
+            h = self.side_player(self.hitter)        # pegou de voleio: a bola do outro valeu (estava em jogo)
+            h.t_in += 1
+            h.t_shots_in += 1
+            self.stats["dentro"] += 1
         self.serving = False
         self.stats["golpes"] += 1
         f.t_shots += 1
+        shown = "voleio" if volley and kind == "golpe" else kind
+        f.t_kinds[shown] = f.t_kinds.get(shown, 0) + 1
         self._launched(f)
+        self._shot_effects(f, kind, q, err, volley)
+
+    def _shot_effects(self, f, kind, q, err, volley):
+        """Som, letreiro e tremida de cada golpe."""
+        b = self.ball
+        y = f.y - 70
+        if kind == "smash":
+            self.assets.play("cravada", 0.5, at=b.x)
+            self.camera.shake(5)
+            self.popup(f.x, y, "SMASH!", (255, 120, 60))
+            self.burst(b.x, b.y - b.z, (255, 200, 120), 10, speed=4)
+            return
+        if kind == "chapada":
+            self.assets.play("chute_forte", 0.55, at=b.x)
+            self.camera.shake(2)
+            self.popup(f.x, y, "CHAPADA!", (255, 140, 70))
+            return
+        if kind == "mergulho":
+            self.assets.play("chute", 0.4, at=b.x)
+            self.popup(f.x, y, "MERGULHO!", theme.BONE)
+            return
+        if kind == "balao":
+            self.assets.play("chute", 0.35, at=b.x)
+            self.popup(f.x, y, "BALÃO!", (150, 210, 255))
+            return
+        if kind == "curta":
+            self.assets.play("chute", 0.3, at=b.x)
+            self.popup(f.x, y, "CURTINHA!", (200, 255, 160))
+            return
         self.assets.play("chute_forte" if q > 0.8 else "chute", 0.4, at=b.x)
         if q > 0.85 and not volley:
-            self.popup(f.x, f.y - 70, "PERFEITO!", theme.BRASS)
+            self.popup(f.x, y, "PERFEITO!", theme.BRASS)
         elif volley:
-            self.popup(f.x, f.y - 70, "VOLEIO!", theme.BONE)
+            self.popup(f.x, y, "VOLEIO!", theme.BONE)
         elif q < 0:
-            self.popup(f.x, f.y - 70, "CEDO!" if err < 0 else "TARDE!", (255, 140, 110))
+            self.popup(f.x, y, "CEDO!" if err < 0 else "TARDE!", (255, 140, 110))
 
     # ── laço ─────────────────────────────────
     def step(self):
@@ -694,18 +964,26 @@ class TennisMatch(Match):
                 self._finish()
             return
         for f in self.fighters:
-            for name in ("t_swing_anim", "t_recover"):
+            for name in ("t_swing_anim", "t_recover", "t_dive_cd"):
                 if getattr(f, name) > 0:
                     setattr(f, name, getattr(f, name) - 1)
             if f.t_meter is not None:
                 e, w, n = f.t_meter
                 f.t_meter = (e, w, n - 1) if n > 1 else None
         for f, ctrl in self.controllers.items():
-            if hasattr(ctrl, "axis"):
-                self._human(f, ctrl)
+            if f.t_dive or f.t_down:
+                f.steer(0, 0)
+                f.sprint_held = False
+                f.update(self)
+                self._dive_step(f)
             else:
-                ctrl.update(f, self)
-            f.update(self)
+                if hasattr(ctrl, "axis"):
+                    self._human(f, ctrl)
+                else:
+                    ctrl.update(f, self)
+                f.update(self)
+            if not (f.t_dive or f.t_down):
+                f.spin = 0
             f.update_stamina()
             self._keep_in_half(f)
             f.sport_pose = self._pose_of(f)
@@ -727,7 +1005,33 @@ class TennisMatch(Match):
             if not f.is_cpu and f.slot:
                 hub.publish_slot(f.slot, stamina=f.stamina, tired=f.exhausted)
 
+    def _dive_step(self, f):
+        """Mergulho no ar (freando) e depois no chão, sem andar."""
+        f.vx = f.vy = 0.0
+        right = f.t_dive_dir[0] > 0.15 or (abs(f.t_dive_dir[0]) <= 0.15 and TCourt.toward(f.side) > 0)
+        lean = -1 if right else 1                       # o desenho deita para o lado do pulo
+        if f.t_dive:
+            f.spin = lean * 75 * min(1.0, (DIVE_FRAMES - f.t_dive + 1) / 5)
+        else:
+            f.spin = lean * 85 if f.t_down > 4 else lean * 85 * f.t_down / 4
+        if f.t_dive:
+            t = 1 - f.t_dive / DIVE_FRAMES
+            step = DIVE_STEP * (1.3 - t)
+            f.x += f.t_dive_dir[0] * step
+            f.y += f.t_dive_dir[1] * step
+            f.y = min(max(f.y, 60.0), TCourt.H - 60.0)
+            f.x = min(max(f.x, 60.0), TCourt.W - 60.0)
+            f.t_dive -= 1
+            if f.t_dive == 0:
+                f.t_down = DIVE_DOWN
+                self.dust(f.x, f.y + FEET, 6)
+                self.assets.play("passo_pesado", 0.3, at=f.x)
+        elif f.t_down:
+            f.t_down -= 1
+
     def _pose_of(self, f):
+        if f.t_dive or f.t_down:
+            return "mergulho", 0 if f.t_dive else 1
         if f.t_swing_anim > 0:
             t = 1 - f.t_swing_anim / SWING_ANIM
             return "ataque", 0 if t < 0.25 else 1 if t < 0.6 else 2
@@ -753,7 +1057,14 @@ class TennisMatch(Match):
 
     def spot_for(self, f):
         """Onde `f` deveria estar para rebater (o ímã puxa para cá), ou None."""
-        if self.ideal is None or self.target != f.side or self.state != "rali" or self.dead:
+        if self.target != f.side or self.state != "rali" or self.dead:
+            return None
+        v = self.volley_point(f)
+        if v is not None:                   # perto da rede: pega de voleio (ou smash), sem deixar quicar
+            x, y = v[0], v[1]
+            off = 18 if f.y >= y else -18
+            return x - TCourt.toward(f.side) * 4, y + off
+        if self.ideal is None:
             return None
         x, y, _, _ = self.ideal
         off = 22 if f.y >= y else -22
@@ -779,6 +1090,13 @@ class TennisMatch(Match):
         f.steer(mx, my)
         if inp.pressed("attack"):
             self.press(f, stick)
+        elif inp.pressed("special"):
+            self.press(f, stick, "balao")
+        elif inp.pressed("dribble"):
+            self.press(f, stick, "curta")
+        if inp.pressed("dodge"):
+            self.dive(f, stick)
+        self.hold(f, inp.held("attack"), stick)
 
     def _update_ball(self):
         b = self.ball
@@ -1037,6 +1355,32 @@ class TennisMatch(Match):
                 self._draw_meter(screen, ui, f, live=True)
             elif f.t_meter is not None:
                 self._draw_meter(screen, ui, f, live=False)
+            if f.t_charging:                    # carregando a chapada: anel que pulsa
+                sx, sy = cam.to_screen(f.x, f.y + FEET)
+                k = min(1.0, f.t_hold / 40)
+                r = round(22 + 6 * k + 2 * math.sin(self.frame * 0.5))
+                color = (255, round(200 - 90 * k), 80)
+                pygame.draw.ellipse(screen, color, (round(sx) - r, round(sy) - r // 3, r * 2, r * 2 // 3), 2)
+                tx, ty = cam.to_screen(f.x, f.y - 100)
+                ui.text(screen, "SOLTE: CHAPADA", theme.XS, color, (round(tx), round(ty)))
+        if self.state in ("saque", "lance") and self.placar.played < 2 and \
+                any(not f.is_cpu for f in self.fighters):
+            self._draw_legend(screen, ui)
+
+    def _draw_legend(self, screen, ui):
+        """Os golpes, nos primeiros pontos (os botões são os do futebol)."""
+        rows = (("GOLPE", "CHUTAR · segure e solte: CHAPADA"), ("BALÃO", "PASSE"), ("CURTA", "COLADO"),
+                ("MERGULHO", "CORTE"), ("CORRER", "CORRER"))
+        box = pygame.Rect(config.SCREEN_W - 12 - 300, 12, 300, 16 * len(rows) + 26)
+        veil = pygame.Surface(box.size, pygame.SRCALPHA)
+        veil.fill((12, 14, 22, 200))
+        screen.blit(veil, box)
+        ui.text(screen, "GOLPES (BOTÕES DO FUTEBOL)", theme.XS, theme.BRASS, (box.x + 8, box.y + 11), anchor="midleft",
+                shadow=False)
+        for i, (name, button) in enumerate(rows):
+            y = box.y + 28 + i * 16
+            ui.text(screen, name, theme.XS, BALL_COLOR, (box.x + 8, y), anchor="midleft", shadow=False)
+            ui.text(screen, button, theme.XS, theme.BONE, (box.x + 96, y), anchor="midleft", shadow=False)
 
     def _draw_meter(self, screen, ui, f, live):
         cam = self.camera
@@ -1144,25 +1488,35 @@ def who(f):
 
 
 # ── a CPU ─────────────────────────────────────────────────────────────
-# erro do tempo (desvio, em quadros) e quanto da quadra ela mira longe do meio
+# erro do tempo (desvio, em quadros), quanto da quadra ela mira longe do meio, e a chance de cada
+# golpe especial quando a jogada pede: balão contra quem está na rede, curtinha contra quem está no
+# fundo, chapada em bola alta ou curta, subir à rede depois de um golpe forte, mergulho em bola longe
 TENNIS_CPU = {
-    "facil": {"timing": 9.0, "aim": 0.5, "react": 18},
-    "normal": {"timing": 6.0, "aim": 0.75, "react": 10},
-    "dificil": {"timing": 3.5, "aim": 0.95, "react": 5},
+    "facil": {"timing": 9.0, "aim": 0.5, "react": 18, "lob": 0.3, "drop": 0.08, "flat": 0.18, "net": 0.06,
+              "dive": 0.35},
+    "normal": {"timing": 6.0, "aim": 0.75, "react": 10, "lob": 0.55, "drop": 0.15, "flat": 0.3, "net": 0.14,
+               "dive": 0.6},
+    "dificil": {"timing": 3.5, "aim": 0.95, "react": 5, "lob": 0.8, "drop": 0.25, "flat": 0.55, "net": 0.35,
+                "dive": 0.85},
 }
+CHARGE_LEAD = HOLD_CHAPADA + 6          # a CPU começa a carregar a chapada tantos quadros antes
 
 
 class TennisAI:
-    """Tenista da CPU: corre para o ponto certo, aperta perto da hora e mira longe do adversário."""
+    """Tenista da CPU: corre para o ponto certo, aperta perto da hora, mira longe do adversário e
+    escolhe o golpe pela jogada (balão, curtinha, chapada, smash, mergulho)."""
 
     def __init__(self, difficulty="normal", rng=None):
         self.difficulty = difficulty if difficulty in TENNIS_CPU else "normal"
         self.cfg = BALL_DIFFICULTIES.get(self.difficulty, BALL_DIFFICULTIES["normal"])
         self.rng = rng or random.Random()
-        self.plan = None                # (quadro do aperto, mira) da bola que está vindo
+        self.plan = None                # (quadro do aperto, mira, golpe) da bola que está vindo
         self.seen = None                # qual golpe já foi planejado (para não sortear de novo)
         self.toss_at = None
         self.hit_at = None
+        self.holding = False            # segurando o GOLPE (carga da chapada)
+        self.at_net = False             # subiu à rede depois do último golpe
+        self.last_rally = None
 
     def set_difficulty(self, value):
         self.difficulty = value if value in TENNIS_CPU else "normal"
@@ -1175,46 +1529,100 @@ class TennisAI:
     def update(self, me, match):
         if match.ending or match.state in ("ponto", "fim"):
             me.steer(0, 0)
+            self.holding = False
+            self.at_net = False
             return
         me.sprint_held = False
         if match.state in ("saque", "lance"):
+            self.holding = False
+            self.at_net = False
             self._serve(me, match)
             return
         spot = match.spot_for(me)
         if spot is not None:
-            key = (match.rally, match.ideal[2])
-            if self.seen != key:
-                self.seen = key
-                err = self.rng.gauss(0, self.tcfg["timing"])
-                aim = self._aim(me, match)
-                self.plan = (match.ideal[2] - SWING_LEAD + round(err), aim)
-            if match.frame >= self.plan[0] and me.t_armed <= 0:
-                match.press(me, self.plan[1])
-            dx, dy = spot[0] - me.x, spot[1] - me.y
-            d = math.hypot(dx, dy)
-            me.sprint_held = d > 160
-            if d > 6:
-                k = min(1.0, d / 30)
-                me.steer(dx / d * k, dy / d * k)
-            else:
-                me.steer(0, 0)
-                me.face(match.ball)
+            self._receive(me, match, spot)
             return
-        # sem bola vindo: volta para o meio, atrás da linha de fundo
-        hx = TCourt.baseline(me.side) - TCourt.toward(me.side) * 40
-        hy = TCourt.MID_Y
+        self.holding = False
+        match.hold(me, False)
+        if match.hitter == me.side and self.last_rally != match.rally:
+            self.last_rally = match.rally          # acabou de bater: decide se sobe à rede
+            strong = match.ball.hot is not None or match.ball.keep < BOUNCE_KEEP - 0.05
+            chance = self.tcfg["net"] * (2.0 if strong else 0.3)
+            self.at_net = self.rng.random() < chance
+        # sem bola vindo: volta para o fundo (ou fica na rede, se subiu)
+        toward = TCourt.toward(me.side)
+        if self.at_net:
+            hx = TCourt.NET_X - toward * 230
+            hy = TCourt.MID_Y + (match.ball.y - TCourt.MID_Y) * 0.5
+        else:
+            hx = TCourt.baseline(me.side) - toward * 40
+            hy = TCourt.MID_Y
         dx, dy = hx - me.x, hy - me.y
         d = math.hypot(dx, dy)
+        me.sprint_held = self.at_net and d > 120
         me.steer(dx / d * min(1.0, d / 40), dy / d * min(1.0, d / 40)) if d > 10 else me.steer(0, 0)
 
-    def _aim(self, me, match):
-        """Para onde a CPU mira: longe do adversário, às vezes curta."""
-        r = self.rng
+    def _receive(self, me, match, spot):
+        """A bola vem: corre para o ponto, escolhe o golpe e aperta (ou carrega a chapada)."""
+        v = match.volley_point(me)
+        sweet = v[2] if v is not None else match.ideal[2] if match.ideal else match.frame + 20
+        key = (match.rally, sweet if v is None else "voleio")
+        if self.seen != key:
+            self.seen = key
+            err = round(self.rng.gauss(0, self.tcfg["timing"] * (0.5 if v is not None else 1.0)))
+            aim, kind = self._choose(me, match, v)
+            self.plan = (err, aim, kind)
+        err, aim, kind = self.plan
+        at = sweet - SWING_LEAD + err               # no voleio o ponto do ar anda com ela
+        if kind == "chapada":
+            if match.frame >= at - CHARGE_LEAD and me.t_armed <= 0 and not me.t_charging and not self.holding:
+                if match.press(me, aim):
+                    self.holding = True
+            if self.holding and match.frame >= at:
+                self.holding = False
+            match.hold(me, self.holding, aim)
+        elif match.frame >= at and me.t_armed <= 0:
+            match.press(me, aim, kind)
+        dx, dy = spot[0] - me.x, spot[1] - me.y
+        d = math.hypot(dx, dy)
+        frames_left = sweet - match.frame
+        # não chega a tempo: mergulha
+        if (frames_left < 14 and d > match.assist_of(me).reach * 0.9 and d < DIVE_REACH + 110
+                and not me.t_dive_cd and self.rng.random() < self.tcfg["dive"] / 8):
+            match.dive(me, (dx / max(1.0, d), dy / max(1.0, d)))
+            return
+        me.sprint_held = d > 160
+        if d > 6:
+            k = min(1.0, d / 30)
+            me.steer(dx / d * k, dy / d * k)
+        else:
+            me.steer(0, 0)
+            me.face(match.ball)
+
+    def _choose(self, me, match, volley):
+        """Mira e golpe da CPU para a bola que vem."""
+        r, c = self.rng, self.tcfg
         foe = match.side_player(1 - me.side)
+        toward = TCourt.toward(me.side)
         away = -1 if foe.y > TCourt.MID_Y else 1
-        sy = away * self.tcfg["aim"] * r.uniform(0.5, 1.0) if r.random() < 0.8 else r.uniform(-0.5, 0.5)
-        push = TCourt.toward(me.side) * (0.6 if r.random() < 0.7 else -0.6 if r.random() < 0.3 else 0.0)
-        return (push, sy)
+        sy = away * c["aim"] * r.uniform(0.5, 1.0) if r.random() < 0.8 else r.uniform(-0.5, 0.5)
+        push = toward * (0.6 if r.random() < 0.7 else -0.6 if r.random() < 0.3 else 0.0)
+        aim = (push, sy)
+        if volley is not None:
+            return aim, "golpe"                    # no ar: voleio (ou smash, se vier alta)
+        x, z = (match.ideal[0], match.ideal[3]) if match.ideal else (me.x, 30)
+        foe_net = match.at_net(foe)
+        close = abs(x - TCourt.NET_X) < 450
+        foe_deep = abs(foe.x - TCourt.NET_X) > 520
+        if foe_net and r.random() < c["lob"]:
+            return (0.0, sy * 0.6), "balao"
+        if foe_deep and r.random() < (c["drop"] if close else c["drop"] * 0.35):
+            return (0.0, sy * 0.5), "curta"             # curtinha: melhor de perto, mas surpreende do fundo
+        if (z >= 50 or close) and r.random() < c["flat"]:
+            return aim, "chapada"
+        if r.random() < 0.04:
+            return (0.0, sy), "balao"
+        return aim, "golpe"
 
     def _serve(self, me, match):
         me.steer(0, 0)

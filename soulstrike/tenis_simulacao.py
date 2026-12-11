@@ -15,7 +15,7 @@ Uso: ``python tools/simular_tenis.py`` (ou ``simulate(...)`` nos testes).
 import math
 import random
 
-from .tenis import ASSIST_ORDER, SWING_LEAD, TCourt
+from .tenis import ASSIST_ORDER, DIVE_REACH, HOLD_CHAPADA, SWING_LEAD, TCourt
 
 
 class JogadorSimulado:
@@ -32,14 +32,17 @@ class JogadorSimulado:
         self.react = react
         self.stick = (0.0, 0.0)
         self._pressed = set()
+        self._held = set()
         self._plan = None
+        self._shot = "golpe"
+        self._dove = None
         self._seen = None
         self._toss_at = None
         self.slot = me.slot
         self.layout = "soccer"
 
     def held(self, action):
-        return action in self._pressed
+        return action in self._pressed or action in self._held
 
     def pressed(self, action):
         return action in self._pressed
@@ -54,6 +57,7 @@ class JogadorSimulado:
         """Decide o que apertar neste quadro (chamado antes do quadro da partida)."""
         m, me, r = self.match, self.me, self.rng
         self._pressed.clear()
+        self._held.clear()
         self.stick = (0.0, 0.0)
         if m.state == "saque" and m.server is me and m.ball.held_by is me:
             if r.random() < 0.05:
@@ -84,6 +88,17 @@ class JogadorSimulado:
             self._aim = (r.choice((0.0, 0.0, 0.7, -0.5)) * TCourt.toward(me.side), r.choice((0.0, 0.9, -0.9, 0.4)))
             self._wobble = (r.uniform(-0.35, 0.35), r.uniform(-0.35, 0.35))
             self._guess = (r.gauss(0, 30), r.gauss(0, 30))
+            # de vez em quando a pessoa usa os golpes especiais (balão contra quem subiu à rede)
+            foe = m.side_player(1 - me.side)
+            roll = r.random()
+            if m.at_net(foe) and roll < 0.5:
+                self._shot = "balao"
+            elif roll < 0.1:
+                self._shot = "chapada"
+            elif roll < 0.13 and abs(m.ideal[0] - TCourt.NET_X) < 450:
+                self._shot = "curta"
+            else:
+                self._shot = "golpe"
         if m.frame >= self._start:
             # empurra o analógico para onde a pessoa acha que vai rebater (o ponto certo, com erro)
             gx, gy = m.ideal[0] + self._guess[0], m.ideal[1] + self._guess[1]
@@ -92,9 +107,24 @@ class JogadorSimulado:
             if d > 50:
                 wx, wy = self._wobble
                 self.stick = (dx / d + wx, dy / d + wy)
+            if d > 180:
+                self._held.add("sprint")
+            # atrasado e longe: mergulha (uma vez por bola)
+            left = m.ideal[2] - m.frame
+            reach = m.assist_of(me).reach
+            if self._dove != key and left < 12 and reach < d < reach + DIVE_REACH + 90 and r.random() < 0.15:
+                self._dove = key
+                self._pressed.add("dodge")
+        if self._shot == "chapada":
+            if self._plan - HOLD_CHAPADA - 6 <= m.frame < self._plan:
+                self._held.add("attack")
+                if m.frame == self._plan - HOLD_CHAPADA - 6:
+                    self._pressed.add("attack")
+                self.stick = self._aim
+            return
         if m.frame == self._plan:
-            self._pressed.add("attack")
-            self.stick = self._aim
+            self._pressed.add({"golpe": "attack", "balao": "special", "curta": "dribble"}[self._shot])
+            self.stick = self._aim if self._shot == "golpe" else (0.0, self._aim[1])
 
 
 def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a=0, char_b=1):

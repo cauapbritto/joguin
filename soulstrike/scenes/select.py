@@ -844,7 +844,8 @@ class CharSelectScene(_MenuScene):
         """Os textos do cartão abaixo das barras: [(título, cor, descrição)]."""
         if self.tennis:
             return [("TÊNIS: GOLPE NO TEMPO", theme.BRASS,
-                     "Aperte o GOLPE quando a bola chegar. O SUPER de cada um entra numa próxima etapa do tênis.")]
+                     "GOLPE (segure e solte: CHAPADA), BALÃO no PASSE, CURTA no COLADO e MERGULHO no CORTE. "
+                     "O SUPER de cada um vem numa próxima etapa.")]
         if self.soccer:
             basket = self.game.session.basket
             power = (BASKET_POWERS if basket else SOCCER_POWERS)[stats.key]
@@ -1060,7 +1061,7 @@ class CharSelectScene(_MenuScene):
             ui.text(screen, rule, theme.XS, theme.BRASS, (c.centerx, c.y + 188))
             if self.tennis:
                 from ..tenis import TENNIS_ASSIST
-                tip = "O X no chão mostra onde a bola vai quicar."
+                tip = "O X no chão mostra onde a bola vai quicar. Balão vence quem sobe à rede."
                 assist = TENNIS_ASSIST[settings.get("tenis_assistencia")].label
             else:
                 tip = "Cada personagem tem um poder próprio no botão SUPER."

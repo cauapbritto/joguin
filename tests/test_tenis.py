@@ -1,4 +1,4 @@
-"""Modo TÊNIS, etapa 1: placar, física da bola, saque, golpe no tempo, CPU, simulação e menus."""
+"""Modo TÊNIS: placar, física da bola, saque, golpe no tempo, golpes especiais (etapa 2), CPU, simulação e menus."""
 import random
 import unittest
 from pathlib import Path
@@ -269,6 +269,177 @@ class RaliTest(unittest.TestCase):
         self.assertLess(p1.x, T.TCourt.NET_X)
 
 
+def bola_vindo(match, de=1, alvo=(500, T.TCourt.MID_Y + 60), z=40.0):
+    """O lado `de` bate uma bola boa para o lado 0 (por padrão no meio do fundo)."""
+    b = match.ball
+    b.held_by = None
+    f = match.side_player(de)
+    b.x, b.y, b.z = f.x - 10, T.TCourt.MID_Y, z
+    b.vx, b.vy, b.vz, _ = T.plan_shot(b.x, b.y, b.z, alvo[0], alvo[1], T.BASE_SPEED)
+    match.state = "rali"
+    match.serving = False
+    match._launched(f)
+
+
+def bate_na_hora(match, inp, action="attack", stick=(0.0, 0.0)):
+    """Espera o aperto perfeito e aperta `action` (o ímã leva o P1 até a bola)."""
+    ideal = match.ideal
+    assert ate(match, lambda: match.frame >= ideal[2] - T.SWING_LEAD - 1, [inp], 400)
+    inp.stick = stick
+    inp.tap(action)
+    return ate(match, lambda: match.hitter == 0, [inp], 60)
+
+
+def altura_maxima(match):
+    return max(z for _, _, z, b in match.path if b == 0)
+
+
+class GolpesTest(unittest.TestCase):
+    """Etapa 2: balão, curtinha, chapada, smash, voleio e mergulho."""
+
+    def test_balao_sobe_alto_e_cai_fundo(self):
+        random.seed(3)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        self.assertTrue(bate_na_hora(match, inp, "special"))
+        self.assertEqual(p1.t_kinds.get("balao"), 1)
+        self.assertGreater(altura_maxima(match), 200)                     # passa alto por cima da rede
+        self.assertGreater(abs(match.mark[0] - T.TCourt.NET_X), 450)       # e cai no fundo
+        self.assertTrue(T.TCourt.in_singles(1, *match.mark, slack=40))
+
+    def test_curtinha_cai_perto_da_rede_e_quase_nao_quica(self):
+        random.seed(3)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        self.assertTrue(bate_na_hora(match, inp, "dribble"))
+        self.assertEqual(p1.t_kinds.get("curta"), 1)
+        self.assertLess(abs(match.mark[0] - T.TCourt.NET_X), 260)
+        self.assertLess(match.ball.keep, T.BOUNCE_KEEP)
+        depois = [z for _, _, z, b in match.path if b == 1]
+        self.assertLess(max(depois), 30)                                   # quica baixinho
+
+    def test_chapada_segurando_e_soltando_na_hora(self):
+        random.seed(3)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        ideal = match.ideal
+        perfeito = ideal[2] - T.SWING_LEAD
+        self.assertTrue(ate(match, lambda: match.frame >= perfeito - 30, [inp], 400))
+        inp.hold("attack")
+        self.assertTrue(ate(match, lambda: p1.t_charging, [inp], 30))      # carregando
+        self.assertTrue(ate(match, lambda: match.frame >= perfeito, [inp], 40))
+        self.assertEqual(p1.t_shots, 0)                                    # segurando, a raquete espera
+        inp.release("attack")
+        self.assertTrue(ate(match, lambda: match.hitter == 0, [inp], 40))
+        self.assertEqual(p1.t_kinds.get("chapada"), 1)
+        self.assertEqual(match.ball.hot, "chapada")
+        self.assertGreater(abs(match.ball.vx), T.BASE_SPEED * 1.1)
+
+    def test_toque_rapido_e_golpe_normal(self):
+        random.seed(3)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        self.assertTrue(bate_na_hora(match, inp))
+        self.assertEqual(p1.t_kinds.get("golpe"), 1)
+        self.assertIsNone(match.ball.hot)
+
+    def test_perto_da_rede_o_ima_pega_de_voleio(self):
+        random.seed(4)
+        match, p1, p2, inp = partida()
+        p1.x, p1.y = T.TCourt.NET_X - 220, T.TCourt.MID_Y + 40
+        bola_vindo(match, alvo=(420, T.TCourt.MID_Y + 40))
+        v = match.volley_point(p1)
+        self.assertIsNotNone(v)                                            # o ponto é no ar, antes do quique
+        self.assertLess(abs(match.spot_for(p1)[0] - v[0]), 10)
+        self.assertTrue(ate(match, lambda: match.frame >= v[2] - T.SWING_LEAD - 1, [inp], 200))
+        inp.tap("attack")
+        self.assertTrue(ate(match, lambda: match.hitter == 0, [inp], 40))
+        self.assertTrue(set(p1.t_kinds) & {"voleio", "smash"})
+        self.assertEqual(p2.t_shots_in, 1)                                 # pegou no ar: a bola do outro valeu
+
+    def test_bola_alta_perto_da_rede_vira_smash(self):
+        random.seed(4)
+        match, p1, p2, inp = partida()
+        p1.x, p1.y = 760.0, float(T.TCourt.MID_Y)
+        b = match.ball
+        b.held_by = None
+        b.x, b.y, b.z = 1200.0, float(T.TCourt.MID_Y), 60.0
+        b.vx, b.vy, b.vz = -8.0, 0.0, 6.7
+        match.state = "rali"
+        match.serving = False
+        match._launched(p2)
+        v = match.volley_point(p1)
+        self.assertIsNotNone(v)
+        self.assertGreater(v[3], T.REACH_Z)                                # passa alta, mas ao alcance do pulo
+        self.assertTrue(ate(match, lambda: match.frame >= v[2] - T.SWING_LEAD, [inp], 200))
+        inp.tap("attack")
+        self.assertTrue(ate(match, lambda: match.hitter == 0, [inp], 40))
+        self.assertEqual(p1.t_kinds.get("smash"), 1)
+        self.assertEqual(match.ball.hot, "smash")
+
+    def test_balao_passa_por_cima_de_quem_esta_na_rede(self):
+        random.seed(3)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        self.assertTrue(bate_na_hora(match, inp, "special"))
+        p2.x, p2.y = T.TCourt.NET_X + 200, match.mark[1]
+        alto = [z for x, _, z, b in match.path if b == 0 and abs(x - p2.x) < 40]
+        self.assertTrue(alto)
+        self.assertGreater(min(alto), T.SMASH_Z)                           # nem o smash alcança
+
+    def test_mergulho_alcanca_longe_e_deixa_no_chao(self):
+        random.seed(3)
+        match, p1, p2, inp = partida(assist="desligada")
+        bola_vindo(match)
+        ideal = match.ideal
+        # o P1 fica parado longe do ponto certo (sem ímã) e mergulha na direção dele
+        p1.x, p1.y = ideal[0] - 40, ideal[1] - 130
+        self.assertTrue(ate(match, lambda: match.frame >= ideal[2] - 12, [inp], 400))
+        inp.tap("dodge")
+        self.assertTrue(ate(match, lambda: match.hitter == 0 or match.state == "ponto", [inp], 40))
+        self.assertEqual(p1.t_kinds.get("mergulho"), 1)
+        self.assertTrue(ate(match, lambda: p1.t_down > 0, [inp], 30))
+        x, y = p1.x, p1.y
+        inp.stick = (1.0, 0.0)
+        run(match, 10, [inp])
+        self.assertEqual((p1.x, p1.y), (x, y))                             # no chão não anda
+        self.assertTrue(ate(match, lambda: p1.t_down == 0, [inp], 40))
+
+    def test_cpu_escolhe_o_golpe_pela_jogada(self):
+        match, p1, p2, _ = partida(cpu_ai=True)
+        ai = T.TennisAI("dificil", rng=random.Random(1))
+        bola_vindo(match, de=0, alvo=(1300, T.TCourt.MID_Y))
+        p1.x = T.TCourt.NET_X - 150                                        # o P1 subiu à rede
+        kinds = [ai._choose(p2, match, None)[1] for _ in range(60)]
+        self.assertGreater(kinds.count("balao"), 30)
+        p1.x = T.TCourt.LEFT - 20                                          # o P1 lá no fundo
+        bola_vindo(match, de=0, alvo=(1100, T.TCourt.MID_Y))
+        kinds = [ai._choose(p2, match, None)[1] for _ in range(80)]
+        self.assertIn("curta", kinds)
+        self.assertIn("chapada", kinds)
+
+    def test_cpu_contra_cpu_usa_os_golpes(self):
+        random.seed(6)
+        match, p1, p2, _ = partida(placar="relampago", human=False, cpu_ai=True)
+        match.controllers[p1] = T.TennisAI("dificil", rng=random.Random(3))
+        match.controllers[p2] = T.TennisAI("dificil", rng=random.Random(4))
+        for _ in range(60000):
+            match.update()
+            if match.finished:
+                break
+        self.assertTrue(match.finished)
+        used = set(p1.t_kinds) | set(p2.t_kinds)
+        self.assertTrue({"chapada", "balao"} <= used, used)
+
+    def test_saque_so_no_golpe(self):
+        match, p1, p2, inp = partida()
+        self.assertIs(match.server, p1)
+        self.assertFalse(match.press(p1, kind="balao"))
+        self.assertEqual(match.state, "saque")
+        self.assertTrue(match.press(p1))
+        self.assertEqual(match.state, "lance")
+
+
 class CpuTest(unittest.TestCase):
     def test_cpu_contra_cpu_joga_um_relampago_inteiro(self):
         random.seed(2)
@@ -357,7 +528,8 @@ class MenuTest(unittest.TestCase):
         self.assertEqual(lines, {"WINNERS": "3", "ACES": "1", "ERROS": "2"})
         js = (ROOT / "web" / "static" / "controller.js").read_text(encoding="utf-8")
         self.assertIn("tennisPad", js)
-        self.assertIn('"GOLPE"', js)
+        for name in ('"GOLPE"', '"BALÃO"', '"CURTA"', '"MERGULHO"'):
+            self.assertIn(name, js)
 
     def test_desenha_sem_erro(self):
         import pygame
