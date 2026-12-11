@@ -206,6 +206,14 @@ MAPS += [
                              ("quadra_soul", "Arena Soul Strike", ((30, 24, 44), (74, 32, 118))),
                              ("quadra_cuiabrasa", "Quadra de Cuiabrasa", ((110, 80, 56), (200, 80, 40))))
 ]
+# Quadra de tênis (modo TÊNIS, etapa 1): saibro desenhado por código (tenis.TCourt tem as medidas)
+MAPS += [
+    MapConfig("quadra_saibro", "Quadra de Saibro", (1800, 1000), walls=[],
+              spawns=[(210, 500), (1590, 500), (210, 620), (1590, 620)],
+              bounds=[(0, 0, 1800, 20), (0, 980, 1800, 20), (0, 0, 20, 1000), (1780, 0, 20, 1000)],
+              floor=((196, 104, 64), (176, 92, 56)), battle=False),
+]
+TENNIS_MAPS = ("quadra_saibro",)
 # Variações das arenas (a 2ª masmorra de cada fase da campanha; também valem no duelo)
 MAPS += [
     MapConfig(
@@ -652,6 +660,9 @@ class Arena:
         if self.cfg.key in BASKET_MAPS:
             _basket_court(surf, self.cfg.floor)        # sem a arte: só as linhas
             return surf
+        if self.cfg.key in TENNIS_MAPS:
+            _tennis_court(surf, self.cfg.floor)
+            return surf
         painted = scenery.paint_floor(self.cfg.key, (self.width, self.height), self.cfg.theme, self.cfg.void)
         if painted is not None:
             return painted
@@ -688,6 +699,45 @@ def _fit_texture(textures, w, h):
             out.blit(img, (left, 0), (tw - (w - left), 0, w - left, h))
             return out
     return None
+
+
+def _tennis_court(surf, colors):
+    """Quadra de saibro: terra batida com marcas de vassoura, linhas brancas, corredor de duplas e
+    um cercado verde em volta (a arte de verdade vem na etapa 5)."""
+    from .tenis import TCourt as T
+    clay, dark = colors
+    rng = random.Random(11)
+    surf.fill((52, 96, 70))                         # o lado de fora: piso verde
+    for y in range(0, surf.get_height(), 24):
+        surf.fill((48, 90, 66), (0, y, surf.get_width(), 12))
+    outer = pygame.Rect(T.LEFT - 190, T.MID_Y - T.DOUBLES_HALF - 110, (T.RIGHT - T.LEFT) + 380,
+                        2 * T.DOUBLES_HALF + 220)
+    surf.fill(clay, outer)
+    for x in range(outer.x, outer.right, 6):        # marcas da vassoura no saibro
+        tone = tuple(max(0, min(255, c + rng.randint(-8, 6))) for c in clay)
+        surf.fill(tone, (x, outer.y, 3, outer.h))
+    for _ in range(900):
+        x, y = rng.randrange(outer.x, outer.right), rng.randrange(outer.y, outer.bottom)
+        surf.fill(dark, (x, y, rng.randint(2, 5), 2))
+    line = (246, 244, 236)
+    w = 5
+    top, bottom = T.MID_Y - T.DOUBLES_HALF, T.MID_Y + T.DOUBLES_HALF
+    stop, sbottom = T.MID_Y - T.HALF, T.MID_Y + T.HALF
+    for x in (T.LEFT, T.RIGHT):                     # linhas de fundo
+        surf.fill(line, (x - w // 2, top, w, bottom - top))
+    for y in (top, bottom, stop, sbottom):          # laterais de duplas e de simples
+        surf.fill(line, (T.LEFT, y - w // 2, T.RIGHT - T.LEFT, w))
+    for x in (T.NET_X - T.SERVICE, T.NET_X + T.SERVICE):     # linhas do saque
+        surf.fill(line, (x - w // 2, stop, w, sbottom - stop))
+    surf.fill(line, (T.NET_X - T.SERVICE, T.MID_Y - w // 2, 2 * T.SERVICE, w))    # linha central do saque
+    for x in (T.LEFT, T.RIGHT):                     # marquinha do meio na linha de fundo
+        inward = 1 if x == T.LEFT else -1
+        surf.fill(line, (min(x, x + inward * 16), T.MID_Y - w // 2, 16, w))
+    for x in (T.LEFT - 50, T.RIGHT + 50):           # saibro mais gasto onde se joga (marcas de pé)
+        for _ in range(160):
+            px = x + rng.gauss(0, 40)
+            py = T.MID_Y + rng.gauss(0, 110)
+            surf.fill(tuple(max(0, c - 18) for c in clay), (round(px), round(py), 4, 2))
 
 
 def _basket_court(surf, colors):

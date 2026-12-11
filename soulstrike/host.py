@@ -45,6 +45,9 @@ def anyone_pauses(session):
 def ai_class(match):
     from .basketball import BasketballMatch
     from .matches import SoccerMatch
+    from .tenis import TennisAI, TennisMatch
+    if isinstance(match, TennisMatch):
+        return TennisAI
     if isinstance(match, BasketballMatch):
         return BasketballAI
     if isinstance(match, SoccerMatch):
@@ -99,8 +102,12 @@ def set_difficulty(game, match, value):
     """Muda a dificuldade das CPUs com a partida rolando."""
     old = game.session.difficulty
     game.session.difficulty = value
+    from .tenis import TennisAI
     for fighter, ctrl in match.controllers.items():
-        if isinstance(ctrl, (SoccerAI, BasketballAI)):
+        if isinstance(ctrl, TennisAI):
+            ctrl.set_difficulty(value)
+            fighter.speed *= BALL_DIFFICULTIES[value]["speed"] / BALL_DIFFICULTIES[old]["speed"]
+        elif isinstance(ctrl, (SoccerAI, BasketballAI)):
             ctrl.cfg = BALL_DIFFICULTIES[value]
             fighter.speed *= BALL_DIFFICULTIES[value]["speed"] / BALL_DIFFICULTIES[old]["speed"]
         elif isinstance(ctrl, FighterAI):
@@ -132,6 +139,9 @@ def rules(game, match):
     if session is None or session.campaign or session.mode.startswith("treino"):
         return []
     rows = []
+    if session.tennis:
+        from .tenis import rules_rows
+        rows += rules_rows(session, in_match=True)
     if isinstance(match, SoccerMatch) and ai_class(match) is SoccerAI and not getattr(match, "penalties", False):
         rows.append(("partida", "PARTIDA", [(v, LENGTH_LABELS[v]) for v in config.SOCCER_LENGTHS],
                      session.soccer_length))
@@ -144,7 +154,10 @@ def rules(game, match):
 
 def change_rule(game, match, key, value):
     from .soccer_assist import ASSIST_LEVELS
-    if key == "partida":
+    if key in ("tenis_placar", "tenis_assistencia"):
+        from .tenis import apply_rule
+        apply_rule(match, key, value)
+    elif key == "partida":
         set_length(match, value)
     elif key == "assist":
         game.session.assist = value

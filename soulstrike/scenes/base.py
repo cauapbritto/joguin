@@ -39,6 +39,8 @@ class Scene:
         session = self.game.session
         if session is None or not session.soccer:
             return "battle"
+        if session.tennis:
+            return "tennis"
         return "basket" if session.basket else "soccer"
 
     def phone_mode(self):

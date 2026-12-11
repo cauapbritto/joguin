@@ -310,6 +310,7 @@ class CharSelectScene(_MenuScene):
         self.map_index = keys.index(session.map_key) if session.map_key in keys else 0
         # basquete: a quadra é escolhida aqui (fica a última escolhida)
         self.basket = session.basket
+        self.tennis = session.tennis
         self.court_index = self.basket_maps.index(session.map_key) if session.map_key in self.basket_maps else 0
         n = len(self.cards)
         count = len(self.roster)
@@ -357,12 +358,13 @@ class CharSelectScene(_MenuScene):
     @property
     def _cpu_level_mode(self):
         """Modos em que 1, 2 e 3 escolhem a dificuldade da CPU."""
-        return self.game.session.mode in ("cpu", "duel2", "soccer1", "soccer2", "basket1", "basket2", "penaltis1")
+        return self.game.session.mode in ("cpu", "duel2", "soccer1", "soccer2", "basket1", "basket2", "penaltis1",
+                                          "tenis1")
 
     @property
     def _length_mode(self):
         """Futebol (não o basquete): dá para escolher o tamanho da partida."""
-        return self.soccer and not self.basket and not self.game.session.penalty
+        return self.soccer and not self.basket and not self.tennis and not self.game.session.penalty
 
     @staticmethod
     def _length_label():
@@ -495,7 +497,13 @@ class CharSelectScene(_MenuScene):
             rows.append(("DIFICULDADE", DIFFICULTIES[s.difficulty]["label"], self._cycle_difficulty))
         elif self._cpu_level_mode:
             rows.append(("CPU", DIFFICULTIES[s.difficulty]["label"], self._cycle_difficulty))
-        if self.soccer and not self.basket:
+        if self.tennis:
+            from ..tenis import TENNIS_ASSIST
+            from ..tenis_placar import LENGTH_LABELS
+            rows.append(("PLACAR", LENGTH_LABELS[settings.get("tenis_placar")], self._cycle_tennis_length))
+            rows.append(("ASSISTÊNCIA", TENNIS_ASSIST[settings.get("tenis_assistencia")].label,
+                         self._cycle_tennis_assist))
+        elif self.soccer and not self.basket:
             rows.append(("ASSISTÊNCIA", ASSIST_LEVELS[s.assist].label, self._cycle_assist))
             if len(self.soccer_maps) > 1 and s.mode in ("soccer1", "soccer2"):
                 rows.append(("ESTÁDIO", MAPS_BY_KEY[self.pitch_key].name.upper(), self._cycle_pitch))
@@ -509,6 +517,20 @@ class CharSelectScene(_MenuScene):
             rows.append(("UNIFORME", "CRACHÁ DA MANSÃO" if settings.get("uniforme") else "NORMAL",
                          self._toggle_uniform))
         return rows
+
+    def _cycle_tennis_length(self, step=1):
+        from ..tenis_placar import LENGTHS
+        cur = settings.get("tenis_placar")
+        i = LENGTHS.index(cur) if cur in LENGTHS else 0
+        settings.change("tenis_placar", LENGTHS[(i + step) % len(LENGTHS)])
+        self.sfx("click", 0.4)
+
+    def _cycle_tennis_assist(self, step=1):
+        from ..tenis import ASSIST_ORDER
+        cur = settings.get("tenis_assistencia")
+        i = ASSIST_ORDER.index(cur) if cur in ASSIST_ORDER else 0
+        settings.change("tenis_assistencia", ASSIST_ORDER[(i + step) % len(ASSIST_ORDER)])
+        self.sfx("click", 0.4)
 
     def _toggle_uniform(self, step=1):
         settings.change("uniforme", not settings.get("uniforme"))
@@ -582,6 +604,8 @@ class CharSelectScene(_MenuScene):
                 self._cycle_court(1)
             elif self.basket and event.key == pygame.K_LEFTBRACKET:
                 self._cycle_court(-1)
+            elif self.tennis and event.key == pygame.K_TAB:
+                self._cycle_tennis_assist(1)
             elif self.soccer and event.key == pygame.K_TAB:
                 self._cycle_assist(1)
             elif self.campaign and event.key == pygame.K_TAB:
@@ -629,7 +653,7 @@ class CharSelectScene(_MenuScene):
             if self.soccer and len(self.cards) == 2:
                 for step, r in zip((-1, 1), self.assist_arrows):
                     if r.collidepoint(pos):
-                        self._cycle_assist(step)
+                        (self._cycle_tennis_assist if self.tennis else self._cycle_assist)(step)
             if not self.soccer:
                 if not self.campaign and not self.luta:
                     for step, r in zip((-1, 1), self.map_arrows):
@@ -685,7 +709,7 @@ class CharSelectScene(_MenuScene):
                     self.game.change(start_campaign(self.game))
                     return
                 session = self.game.session
-                session.map_key = (self.court_key if session.basket else
+                session.map_key = (self.court_key if session.basket else "quadra_saibro" if session.tennis else
                                    self.pitch_key if self.soccer else self.map_key)
                 session.weapon_pick = self._weapon_pick_mode and settings.get("armas_por_round")
                 if settings.get("futebol_partida") in config.SOCCER_LENGTHS:
@@ -737,6 +761,9 @@ class CharSelectScene(_MenuScene):
                 if len(self.cards) == 4:            # sem o painel do meio: o nome do mapa vai no rodapé
                     label += ": " + self.battle_maps[self.map_index].name.upper()
                 items.insert(0, ("TAB", label))
+            elif self.tennis:
+                from ..tenis import TENNIS_ASSIST
+                items.insert(0, ("TAB", "ASSISTÊNCIA: " + TENNIS_ASSIST[settings.get("tenis_assistencia")].label))
             else:
                 items.insert(0, ("TAB", "ASSISTÊNCIA: " + ASSIST_LEVELS[self.game.session.assist].label))
             if self._weapon_pick_mode:
@@ -815,6 +842,10 @@ class CharSelectScene(_MenuScene):
 
     def _card_blocks(self, stats):
         """Os textos do cartão abaixo das barras: [(título, cor, descrição)]."""
+        if self.tennis:
+            return [("TÊNIS: GOLPE NO TEMPO", theme.BRASS,
+                     "GOLPE (segure e solte: CHAPADA), BALÃO no PASSE, CURTA no COLADO e MERGULHO no CORTE. "
+                     "O SUPER de cada um vem numa próxima etapa.")]
         if self.soccer:
             basket = self.game.session.basket
             power = (BASKET_POWERS if basket else SOCCER_POWERS)[stats.key]
@@ -1010,7 +1041,12 @@ class CharSelectScene(_MenuScene):
             return
         if self.soccer:
             ui.panel(screen, c, fill=theme.INK_2)
-            if self.basket:                              # basquete: a quadra escolhida e a regra dele
+            if self.tennis:                              # tênis: a quadra de saibro e o placar
+                from ..tenis_placar import LENGTH_LABELS
+                ui.text(screen, "QUADRA", theme.S, theme.BONE, (c.centerx, c.y + 30))
+                thumb = self.game.thumbnail(MAPS_BY_KEY["quadra_saibro"], (220, 124))
+                rule = "PLACAR " + LENGTH_LABELS[settings.get("tenis_placar")].split(" (")[0]
+            elif self.basket:                            # basquete: a quadra escolhida e a regra dele
                 ui.text(screen, "QUADRA", theme.S, theme.BONE, (c.centerx, c.y + 30))
                 thumb = self.game.thumbnail(MAPS_BY_KEY[self.court_key], (220, 124))
                 mode = self.game.session.mode
@@ -1023,12 +1059,17 @@ class CharSelectScene(_MenuScene):
                 rule = "TREINO LIVRE" if training or not self._length_mode else self._length_label()
             screen.blit(thumb, thumb.get_rect(midtop=(c.centerx, c.y + 56)))
             ui.text(screen, rule, theme.XS, theme.BRASS, (c.centerx, c.y + 188))
-            ui.paragraph(screen, "Cada personagem tem um poder próprio no botão SUPER.", theme.XS,
-                         theme.MUTED, (c.x + 16, c.y + 204), c.w - 32, spacing=14)
+            if self.tennis:
+                from ..tenis import TENNIS_ASSIST
+                tip = "O X no chão mostra onde a bola vai quicar. Balão vence quem sobe à rede."
+                assist = TENNIS_ASSIST[settings.get("tenis_assistencia")].label
+            else:
+                tip = "Cada personagem tem um poder próprio no botão SUPER."
+                assist = ASSIST_LEVELS[self.game.session.assist].label
+            ui.paragraph(screen, tip, theme.XS, theme.MUTED, (c.x + 16, c.y + 204), c.w - 32, spacing=14)
             screen.fill(theme.LINE, (c.x + 16, c.y + 258, c.w - 32, 1))
             ui.text(screen, "ASSISTÊNCIA", theme.XS, theme.MUTED, (c.centerx, c.y + 272))
-            ui.text(screen, ASSIST_LEVELS[self.game.session.assist].label, theme.S, theme.BRASS,
-                    (c.centerx, c.y + 302))
+            ui.text(screen, assist, theme.S, theme.BRASS, (c.centerx, c.y + 302))
             mouse = pygame.mouse.get_pos()
             for direction, r in zip(("left", "right"), self.assist_arrows):
                 ui.arrow(screen, r.center, direction, 7, theme.BRASS if r.collidepoint(mouse) else theme.MUTED)

@@ -38,6 +38,7 @@ TOPICS = {
     "campanha": ("CAMPANHA", theme.MOSS), "celular": ("CELULAR", theme.SKY), "futebol": ("FUTEBOL", (96, 200, 120)),
     "basquete": ("BASQUETE", theme.EMBER), "jogo": ("JOGO", theme.BRASS), "plantao": ("PLANTÃO", RED),
     "armas": ("ARSENAL", (240, 150, 70)), "som": ("TRILHA", (170, 120, 250)), "casa": ("CASA", theme.MOSS),
+    "tenis": ("TÊNIS", (214, 236, 70)),
 }
 SCENE_TOPIC = {
     "almas": "campanha", "loja": "campanha", "lag": "campanha", "perigos": "campanha", "chefao_lag": "campanha",
@@ -494,7 +495,48 @@ def tv_mansao(screen, ui, rect, t):
     ui.text(screen, "47°C", theme.S, theme.EMBER, (rect.x + 40 + 20, rect.y + 46 + heat))
 
 
-FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao}
+def tv_tenis(screen, ui, rect, t):
+    """TÊNIS: rali na quadra de saibro, com o X no chão onde a bola vai quicar e a IARA de juíza."""
+    _cover(screen, ui, "tenis", rect)
+    net = rect.centerx
+    for y in range(rect.y + 26, rect.bottom - 22, 6):             # a rede, vista de cima
+        pygame.draw.line(screen, (40, 36, 44), (net - 3, y), (net + 3, y + 3))
+    pygame.draw.line(screen, (236, 236, 230), (net, rect.y + 24), (net, rect.bottom - 22), 2)
+    for y in (rect.y + 22, rect.bottom - 24):
+        screen.fill((60, 60, 70), (net - 3, y - 3, 6, 6))
+    k = t % 240
+    leg, u = divmod(k, 120)                                     # ida e volta, 2 segundos cada
+    left, right = (rect.x + 120, rect.y + 168), (rect.x + 420, rect.y + 126)
+    a, b = (left, right) if leg == 0 else (right, left)
+    out = leg == 1 and (t // 240) % 3 == 2                      # de vez em quando a bola sai
+    land = (a[0] + (b[0] - a[0]) * 0.8, a[1] + (b[1] - a[1]) * 0.8 + (-70 if out else 0))
+    if u < 96:
+        pygame.draw.line(screen, theme.BONE, (land[0] - 7, land[1] - 4), (land[0] + 7, land[1] + 4), 3)
+        pygame.draw.line(screen, theme.BONE, (land[0] - 7, land[1] + 4), (land[0] + 7, land[1] - 4), 3)
+    f = min(1.0, u / 96)
+    x = a[0] + (land[0] - a[0]) * f if u < 96 else land[0] + (b[0] - land[0]) * (u - 96) / 24
+    y = a[1] - 30 + (land[1] - a[1] + 30) * f if u < 96 else land[1] - 30 * (u - 96) / 24
+    z = 70 * math.sin(math.pi * f) if u < 96 else 22 * math.sin(math.pi * (u - 96) / 24)
+    pygame.draw.ellipse(screen, (30, 20, 16), (x - 5, y - 2, 10, 4))
+    actor(screen, ui, "velocista", left[0] - 18, left[1] + 24, "direita",
+          "ataque" if leg == 0 and u < 12 else "parado", t // 6, k=2, slot=1)
+    actor(screen, ui, "geada", right[0] + 18, right[1] + 24, "esquerda",
+          "ataque" if leg == 1 and u < 12 else "parado", t // 6, k=2, slot=2)
+    if "iara_nucleo" in ui.assets.sprites:
+        iara = _big(ui.assets.sprites["iara_nucleo"].frame("frente", t // 8), 1)
+        spot = iara.get_rect(center=(net, rect.y + 30 + round(3 * math.sin(t * 0.08))))
+        screen.blit(iara, spot)
+        if out and 96 <= u < 120:
+            plantao_extra._bubble(screen, ui, "FORA!", net + 46, spot.centery + 8, theme.BLOOD)
+    pygame.draw.circle(screen, (214, 236, 70), (round(x), round(y - z)), 5)      # a bola passa na frente
+    pygame.draw.circle(screen, (250, 255, 200), (round(x) - 1, round(y - z) - 2), 2)
+    if not out and 96 <= u < 120:
+        ui.text(screen, "DENTRO!", theme.S, (214, 236, 70), (rect.x + 90, rect.y + 40))
+
+
+FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
+           "tenis": tv_tenis}
+TV_TOPIC["tenis"] = "tenis"
 FOOTAGE.update(plantao_extra.FOOTAGE)                    # a edição extraordinária da 1.56.0
 TV_TOPIC.update(plantao_extra.TOPIC)
 

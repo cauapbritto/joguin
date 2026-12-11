@@ -12,6 +12,23 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.64.0": [
+        {"title": "TÊNIS: PRIMEIRO TESTE", "scene": "modos", "tv": "tenis", "lines": [
+            "Cartão novo no menu: TÊNIS · TESTE. Um contra um numa quadra de saibro, contra a CPU ou o P2.",
+            "Aperte o GOLPE no tempo certo. O X no chão mostra onde a bola vai quicar e o boneco é puxado para lá.",
+            "Saque com a barrinha: aperte para jogar a bola para cima e de novo no alto. A IARA é a juíza e grita FORA, REDE e FALTA.",
+        ]},
+        {"title": "OS GOLPES DO TÊNIS", "scene": "modos", "tv": "tenis", "lines": [
+            "Segure o GOLPE e solte na hora: CHAPADA, rápida e baixa. Boa contra bola alta ou curta, arriscada lá do fundo.",
+            "BALÃO no botão do PASSE passa por cima de quem subiu à rede. CURTINHA no COLADO morre logo depois da rede.",
+            "MERGULHO no CORTE alcança bola longe, mas deixa no chão meio segundo. Bola alta perto da rede vira SMASH.",
+        ]},
+        {"title": "PLACAR E AJUDA", "scene": "modos", "tv": "tenis", "lines": [
+            "Placar NORMAL (set até 4 games, ponto decisivo no 40 a 40, tie-break no 3 a 3) ou RELÂMPAGO (tie-break até 11).",
+            "Assistência ALTA, MÉDIA ou DESLIGADA, no TAB da escolha e no pause. Perto da rede o ímã ajuda a pegar de voleio.",
+            "A CPU também usa balão, curtinha, chapada e sobe à rede. Duplas e os SUPERs de cada um vêm depois.",
+        ]},
+    ],
     "1.63.3": [
         {"title": "CELULAR NO WINDOWS", "scene": "controle", "tv": "celular_novo", "lines": [
             "Celular não abre o controle no Windows? Aperte F8 no menu e clique em SIM no aviso do Windows.",
