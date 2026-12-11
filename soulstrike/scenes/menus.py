@@ -295,6 +295,11 @@ MODE_TEXT = {
     "cinema": ("Reveja as histórias da campanha inteira, do prólogo no Templo Gelado até o fim na Mansão do "
                "Carimbo, com os selos de zerado de cada dificuldade.",
                "QUALQUER UM"),
+    "tenis1": ("Primeira versão do TÊNIS, para testar: um contra um numa quadra de saibro, contra a CPU ou o P2. "
+               "Aperte o GOLPE na hora certa; o X no chão mostra onde a bola vai quicar e, com a assistência alta, "
+               "o boneco é puxado para o lugar de bater. O saque é com a barrinha: o 1º toque joga a bola para "
+               "cima e o 2º, no alto, saca. Placar NORMAL (set até 4 games) ou RELÂMPAGO (até 11) nas regras.",
+               "1 OU 2 JOGADORES"),
     "luta": ("Um contra um de lado, no Coliseu, com os lutadores altos: soco, chute, golpe FORTE com a arma de "
              "perto, defesa segurando para trás, ESPECIAL (1 carga) e SUPER (3 cargas). Melhor de 3 rounds de 60 "
              "segundos. Por enquanto lutam o Aryel e o Cauanzera.",
@@ -316,6 +321,7 @@ _ALL_CATEGORIES = [
     ("duelos", "DUELOS", theme.BLOOD, "CPU · 1X1 · 2X2"),
     ("futebol", "FUTEBOL", theme.MOSS, "PARTIDA · PÊNALTIS"),
     ("basquete", "BASQUETE", (226, 112, 36), "1X1 · 2X2 · TREINO"),
+    ("tenis", "TÊNIS", (214, 236, 70), "1X1 · TESTE"),
     ("luta", "LUTA", (150, 96, 230), "1X1 DE LADO · NOVO"),
 ]
 CATEGORIES = [c for c in _ALL_CATEGORIES if c[0] != "luta" or LUTA_NO_MENU]
@@ -328,6 +334,7 @@ MODE_GROUPS = {
     "futebol": [("PARTIDA", ["soccer1", "soccer2"]), ("PÊNALTIS", ["penaltis1", "penaltis", "desafio_goleiro"]),
                 ("TREINAR", ["treino_futebol", "treino_penaltis"])],
     "basquete": [("PARTIDA", ["basket1", "basket2"]), ("TREINAR", ["treino_basquete"])],
+    "tenis": [("PARTIDA (TESTE)", ["tenis1"])],
     "luta": [("LUTAR", ["luta"])],
 }
 # nomes na lista (cabem na largura dela; o painel ao lado mostra o nome inteiro)
@@ -336,7 +343,7 @@ MODE_LABELS = {"continue": "CONTINUAR CAMPANHA", "campaign": "1 · AS SOMBRAS",
                "campaign4": "4 · MANSÃO",
                "reuniao": "REUNIÃO DOS CHEFES", "cinema": "CINEMA", "passeio": "PASSEAR NA CASA",
                "cpu": "CONTRA A CPU", "duel": "DUELO LOCAL 1 x 1",
-               "treino": "TREINO E ARSENAL", "penaltis": "DISPUTA DE PÊNALTI"}
+               "treino": "TREINO E ARSENAL", "penaltis": "DISPUTA DE PÊNALTI", "tenis1": "TÊNIS 1 x 1 · TESTE"}
 # cena do cartão de cada modalidade: (chão, linhas, [(sprite, direção, dx)], extra)
 _CARD_ART = {
     "campanha": ((24, 34, 22), (30, 44, 28), [("guerreiro", "direita", -46), ("diabrete", "esquerda", 46)],
@@ -345,6 +352,7 @@ _CARD_ART = {
     "futebol": ((34, 92, 46), (40, 104, 52), [("velocista", "direita", -46), ("atirador", "esquerda", 46)],
                 "bola"),
     "basquete": ((120, 78, 44), (134, 88, 50), [("ninja", "direita", -46), ("tita", "esquerda", 46)], "basquete"),
+    "tenis": ((196, 104, 64), (176, 92, 56), [("velocista", "direita", -46), ("geada", "esquerda", 46)], "tenis"),
     "luta": (theme.INK, theme.INK_2, [], "luta"),
 }
 
@@ -356,6 +364,7 @@ COVER_SCENES = {
     "duelos": ("arena_classica", 0.5, 0.5, (255, 190, 110), "brasa"),
     "futebol": ("campo_futebol", 0.5, 0.5, (255, 250, 220), None),
     "basquete": ("quadra_ginasio", 0.5, 0.5, (255, 220, 160), None),
+    "tenis": ("quadra_saibro", 0.5, 0.5, (255, 230, 180), None),
     "luta": ("coliseu", 0.5, 0.42, (255, 170, 100), "brasa"),
     "chapter1": ("floresta", 0.45, 0.55, (170, 220, 120), "vagalume"),
     "chapter2": ("lag_openspace", 0.5, 0.5, (150, 200, 255), "pixel"),
@@ -377,6 +386,7 @@ COVER_SCENES = {
     "basket1": ("quadra_rua", 0.5, 0.5, (255, 220, 160), None),
     "basket2": ("quadra_soul", 0.5, 0.5, (200, 150, 255), "alma"),
     "treino_basquete": ("quadra_cuiabrasa", 0.5, 0.5, (255, 210, 140), None),
+    "tenis1": ("quadra_saibro", 0.36, 0.5, (255, 230, 180), None),
 }
 _COVER_CACHE = {}
 _PARTICLE_COLORS = {"vagalume": (200, 255, 140), "brasa": (255, 170, 80), "pixel": (120, 200, 255),
@@ -386,7 +396,8 @@ _PARTICLE_COLORS = {"vagalume": (200, 255, 140), "brasa": (255, 170, 80), "pixel
 def _map_floor(assets, key):
     """Chão inteiro do mapa (só a parte barata: arte do fundo, campo ou cenário pintado pequeno)."""
     from .. import scenery
-    from ..arena import BASKET_MAPS, MAPS_BY_KEY, SOCCER_MAPS, _basket_court, _soccer_pitch
+    from ..arena import (BASKET_MAPS, MAPS_BY_KEY, SOCCER_MAPS, TENNIS_MAPS, _basket_court, _soccer_pitch,
+                         _tennis_court)
     cfg = MAPS_BY_KEY[key]
     bg = assets.backgrounds.get(key)
     w, h = cfg.size
@@ -398,6 +409,9 @@ def _map_floor(assets, key):
         return surf
     if key in BASKET_MAPS:
         _basket_court(surf, cfg.floor)
+        return surf
+    if key in TENNIS_MAPS:
+        _tennis_court(surf, cfg.floor)
         return surf
     return None
 
@@ -499,6 +513,12 @@ def _draw_tall_pair(screen, area, ground, scale, ticks, spread=0.16):
         pygame.draw.ellipse(screen, (0, 0, 0), (x - 34 * scale * 2, ground - 6, 68 * scale * 2, 12))
         img, pos = _luta_figure(luta, key, pose, -side, x, ground, scale, _TALL, ticks)
         screen.blit(img, pos)
+
+
+def _draw_tennis_ball(screen, x, y):
+    pygame.draw.circle(screen, (40, 44, 20), (x, y), 7)
+    pygame.draw.circle(screen, (214, 236, 70), (x, y), 6)
+    pygame.draw.arc(screen, (250, 252, 230), (x - 5, y - 5, 10, 10), 0.3, 2.8, 1)
 
 
 def category_of(mode):
@@ -687,7 +707,8 @@ class ModeScene(_MenuScene):
             screen.fill(theme.INK_3 if chosen else theme.INK_2, base)
             screen.fill(color, (r.x, art.bottom, r.w, 3))
             self.ui.text(screen, name, theme.S, theme.BRASS if chosen else theme.BONE, (base.centerx, base.y + 26))
-            self.ui.text(screen, "2 JOGADORES" if key == "luta" else "1 A 4 JOGADORES", theme.XS, theme.MUTED,
+            players = {"luta": "2 JOGADORES", "tenis": "1 OU 2 JOGADORES"}.get(key, "1 A 4 JOGADORES")
+            self.ui.text(screen, players, theme.XS, theme.MUTED,
                          (base.centerx, base.y + 52))
             self.ui.text(screen, sub, theme.XS, theme.BONE if chosen else theme.FAINT, (base.centerx, base.y + 70),
                          shadow=False)
@@ -734,6 +755,9 @@ class ModeScene(_MenuScene):
             pygame.draw.circle(screen, (238, 236, 228), (bx, ground - 6), 8)
         elif extra == "luta":
             _draw_tall_pair(screen, area, ground + 4, 0.44, self.ticks, spread=0.24)
+        elif extra == "tenis":
+            _draw_tennis_ball(screen, area.centerx + int(math.sin(self.ticks * 0.06) * 40),
+                              ground - 14 - int(abs(math.sin(self.ticks * 0.12)) * 40))
         elif extra == "basquete":
             by = ground - 8 - int(abs(math.sin(self.ticks * 0.08)) * 46)
             pygame.draw.circle(screen, (60, 24, 8), (area.centerx, by), 10)
@@ -841,6 +865,7 @@ class ModeScene(_MenuScene):
             "basket1": [("trovao", "direita", -100), ("cauanzera", "esquerda", 100)],
             "basket2": [("ninja", "direita", -150), ("velocista", "direita", -70),
                         ("pirata", "esquerda", 70), ("tita", "esquerda", 150)],
+            "tenis1": [("velocista", "direita", -110), ("geada", "esquerda", 110)],
             "penaltis1": [("aryel", "costas", -60), ("ninja", "frente", 60)],
             "penaltis": [("matador", "costas", -60), ("paredao", "frente", 60)],
             "treino_penaltis": [("ginga", "costas", -60), ("tanque", "frente", 60)],
@@ -862,6 +887,11 @@ class ModeScene(_MenuScene):
             bx = area.centerx + int(math.sin(self.ticks * 0.05) * 20)
             pygame.draw.circle(screen, (20, 18, 24), (bx, ground - 6), 9)
             pygame.draw.circle(screen, (238, 236, 228), (bx, ground - 6), 8)
+        elif key.startswith("tenis"):
+            # bolinha indo e voltando por cima da rede
+            k = math.sin(self.ticks * 0.04)
+            _draw_tennis_ball(screen, area.centerx + int(k * 80), ground - 30 - int((1 - k * k) * 40))
+            screen.fill((246, 246, 240), (area.centerx - 1, ground - 40, 3, 34))
         elif key.startswith("basket"):
             # bola de basquete quicando no meio
             by = ground - 8 - int(abs(math.sin(self.ticks * 0.08)) * 46)

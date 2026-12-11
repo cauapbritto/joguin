@@ -13,6 +13,8 @@ CATEGORIES = ("duelos", "futebol", "basquete")
 def category(mode):
     if mode.startswith("basket"):
         return "basquete"
+    if mode.startswith("tenis"):
+        return "tenis"              # conta, mas a tela de estatísticas só mostra na etapa 5 do tênis
     if mode.startswith("soccer") or mode in ("penaltis", "penaltis1", "desafio_goleiro"):
         return "futebol"
     return "duelos"

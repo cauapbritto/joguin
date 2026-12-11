@@ -33,6 +33,8 @@ def _lines(f, kind, teams):
                                            ("ROUBOS", _num(f, "steals"))) if n]
     elif kind == "futebol":
         rows = [("GOLS", _num(f, "goals"))]
+    elif kind == "tenis":
+        rows = [("WINNERS", _num(f, "t_winners")), ("ACES", _num(f, "t_aces")), ("ERROS", _num(f, "t_errors"))]
     else:
         rows = [("DANO CAUSADO", _num(f, "damage_dealt")), ("ACERTOS", _num(f, "hits"))]
         if teams:
@@ -46,6 +48,8 @@ def _score(f, kind):
         return _num(f, "points") + 2 * (_num(f, "blocks") + _num(f, "steals")), _num(f, "dunks")
     if kind == "futebol":
         return _num(f, "goals"), _num(f, "damage_dealt")
+    if kind == "tenis":
+        return _num(f, "t_winners") + _num(f, "t_aces"), -_num(f, "t_errors")
     return _num(f, "kills"), _num(f, "damage_dealt")
 
 

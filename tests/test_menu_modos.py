@@ -36,12 +36,12 @@ class ModosTest(unittest.TestCase):
         self.assertEqual(category_of("treino"), "duelos")
         self.assertEqual(category_of("treino_basquete"), "basquete")
 
-    def test_primeiro_nivel_mostra_4_cartoes(self):
+    def test_primeiro_nivel_mostra_5_cartoes(self):
         g = game()
         scene = ModeScene(g)
         g.scene = scene
         self.assertIsNone(scene.category)
-        self.assertEqual(len(scene.card_rects), 4)                     # a LUTA saiu do menu por enquanto
+        self.assertEqual(len(scene.card_rects), 5)       # a LUTA saiu do menu por enquanto; o TÊNIS · TESTE entrou
         self.assertNotIn("luta", CATEGORY_KEYS)
         for a, b in zip(scene.card_rects, scene.card_rects[1:]):
             self.assertLess(a.right, b.left)                # não encostam
@@ -61,7 +61,9 @@ class ModosTest(unittest.TestCase):
         scene.handle(tecla(pygame.K_PAGEDOWN))
         self.assertEqual(scene.category, "basquete")
         scene.handle(tecla(pygame.K_PAGEDOWN))
-        self.assertEqual(scene.category, "campanha")                  # do basquete volta à campanha, sem LUTA
+        self.assertEqual(scene.category, "tenis")
+        scene.handle(tecla(pygame.K_PAGEDOWN))
+        self.assertEqual(scene.category, "campanha")                  # do tênis volta à campanha, sem LUTA
         scene.draw(g.screen)
         # Esc volta aos cartões, e de lá ao título
         scene.handle(tecla(pygame.K_ESCAPE))

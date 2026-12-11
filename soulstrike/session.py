@@ -22,6 +22,8 @@ MODES = {
     "penaltis1": {"title": "PÊNALTIS 1 x 1", "soccer": True, "slots": 2, "fill": True, "penalty": True},
     "treino_penaltis": {"title": "TREINO DE PÊNALTIS", "soccer": True, "slots": 2, "penalty": True},
     "desafio_goleiro": {"title": "DESAFIO DO GOLEIRO", "soccer": True, "slots": 2, "penalty": True},
+    # TÊNIS (etapa 1, teste): 1 x 1 numa quadra de saibro; sem o P2, a CPU entra (tenis.py)
+    "tenis1": {"title": "TÊNIS 1 x 1", "soccer": True, "tennis": True, "slots": 2, "fill": True},
     # LUTA: 1 x 1 de lado com os lutadores altos (scenes/luta.py)
     "luta": {"title": "LUTA 1 x 1", "soccer": False, "slots": 2, "luta": True},
 }
@@ -76,6 +78,11 @@ class Session:
     def basket(self):
         """Basquete: usa o elenco, os uniformes e as teclas do futebol, mas é outra partida."""
         return MODES[self.mode].get("basket", False)
+
+    @property
+    def tennis(self):
+        """Tênis: usa o elenco, os uniformes e as teclas do futebol, mas é outra partida (tenis.py)."""
+        return MODES[self.mode].get("tennis", False)
 
     @property
     def team_mode(self):

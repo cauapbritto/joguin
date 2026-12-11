@@ -504,6 +504,20 @@
     try { localStorage.setItem(HUD_PREFIX + hudName, JSON.stringify(hud)); } catch (e) { /* ignora */ }
   }
 
+  // TÊNIS (etapa 1): o mesmo arco do futebol, só com o GOLPE (os outros golpes chegam depois)
+  function tennisPad(on) {
+    document.querySelectorAll(".soccer-only .pb").forEach(function (b) {
+      if (b.dataset.act === "attack") {
+        if (!b.dataset.soccerLabel) b.dataset.soccerLabel = b.dataset.label || (b.querySelector(".pbl") || b).textContent;
+        b.dataset.label = on ? "GOLPE" : b.dataset.soccerLabel;
+        var lbl = b.querySelector(".pbl");
+        if (lbl) lbl.textContent = b.dataset.label;
+      } else {
+        b.classList.toggle("hidden", on);
+      }
+    });
+  }
+
   function useHud(name) {
     if (name === hudName || editing) return;
     hudName = name;
@@ -1494,7 +1508,7 @@
       return;
     }
     var mode = status.mode;
-    var modeName = mode === "soccer" ? (status.hud === "basket" ? "BASQUETE" : "FUTEBOL") : mode === "campaign" ? "CAMPANHA"
+    var modeName = mode === "soccer" ? (status.hud === "basket" ? "BASQUETE" : status.hud === "tennis" ? "TÊNIS" : "FUTEBOL") : mode === "campaign" ? "CAMPANHA"
       : mode === "luta" ? "LUTA" : "DUELO";
     if (mode !== "campaign" && (me.team === 0 || me.team === 1)) {
       modeName += " · TIME " + (me.team === 0 ? "AZUL" : "VERMELHO");   // 2 x 2
@@ -1536,6 +1550,7 @@
       document.querySelectorAll(".fight-only").forEach(function (e) { e.classList.toggle("on", mode === "luta"); });
       document.querySelectorAll(".campaign-only").forEach(function (e) { e.classList.toggle("hidden", mode !== "campaign"); });
       useHud(status.hud || (soccerMode ? "soccer" : "battle"));
+      tennisPad(soccerMode && status.hud === "tennis");
       $("pad-hint").textContent = soccerMode ? "empurre até a borda para correr"
         : mode === "luta" ? "para trás defende, para baixo agacha" : "mova o analógico";
       document.querySelectorAll(".battle-only").forEach(function (e) { e.classList.toggle("on", mode !== "soccer" && mode !== "luta"); });
