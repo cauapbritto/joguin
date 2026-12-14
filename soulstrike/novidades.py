@@ -12,6 +12,18 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.68.0": [
+        {"title": "TÊNIS NA GRAMA E NA QUADRA SOUL", "scene": "modos", "tv": "tenis_quadras", "lines": [
+            "Duas quadras novas no tênis. Escolha na tela dos personagens: SAIBRO, GRAMA, SOUL ou ALEATÓRIA.",
+            "Na grama a bola corre rápida e baixa, o mergulho escorrega mais longe e o fundo vai ficando gasto onde vocês pisam.",
+            "A torcida da grama vem de roupa clara e chapéu de sol. Sem marca no chão, o olho da IARA mostra o rastro da bola e o ponto exato do quique.",
+        ]},
+        {"title": "A NOITE DA QUADRA SOUL", "scene": "modos", "tv": "tenis_quadras", "lines": [
+            "A arena roxa do basquete virou quadra de tênis, à noite, com holofotes e um telão grande.",
+            "A linha acende onde a bola quica, e a chapada e o smash pegam fogo.",
+            "A torcida balança bastões luminosos, e no olho da IARA a linha neon pisca verde (DENTRO) ou vermelha (FORA).",
+        ]},
+    ],
     "1.67.0": [
         {"title": "CONTROLE DO TÊNIS EM LOSANGO", "scene": "controle", "tv": "tenis", "lines": [
             "No celular e no app, o tênis ganhou 4 botões grandes do mesmo tamanho, em losango, nas cores do controle.",

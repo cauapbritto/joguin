@@ -120,6 +120,36 @@ def draw_scoreboard(view, cam, assets, x, y, lines, flash=None):
         view.blit(img, img.get_rect(midtop=(r.centerx, r.y + 7 + i * 20)))
 
 
+def draw_big_board(view, cam, assets, x, y, lines, flash, frame):
+    """Telão grande da quadra Soul: moldura de neon roxo, tela de LED escura com uma faixa de luz
+    passando e o texto maior."""
+    r = pygame.Rect(round(x - cam.x), round(y - cam.y), 330, 84)
+    if r.bottom < -10 or r.right < -10 or r.x > view.get_width() + 10:
+        return
+    view.fill((8, 6, 14), r.inflate(14, 14))
+    view.fill((16, 12, 28), r)
+    for yy in range(r.y, r.bottom, 3):                  # linhas de tela de LED
+        view.fill((22, 16, 38), (r.x, yy, r.w, 1))
+    band = r.x + (frame * 3) % (r.w + 60) - 60          # faixa de luz atravessando a tela
+    glow = pygame.Rect(band, r.y, 40, r.h).clip(r)
+    if glow.w > 0:
+        view.fill((34, 26, 60), glow)
+    pygame.draw.rect(view, (60, 30, 95), r.inflate(14, 14), 5)
+    pygame.draw.rect(view, (176, 128, 255), r.inflate(8, 8), 2)
+    for cx in (r.x - 4, r.right + 3):                   # leds nos cantos
+        for cy in (r.y - 4, r.bottom + 3):
+            on = (frame // 10 + cx + cy) % 2 == 0
+            view.fill((255, 140, 220) if on else (120, 60, 110), (cx - 1, cy - 1, 3, 3))
+    if flash is not None:
+        text, color = flash
+        img = assets.text(text, 32, color)
+        view.blit(img, img.get_rect(center=r.center))
+        return
+    for i, (text, color) in enumerate(lines):
+        img = assets.text(text, 18 if i == 1 else 16, color)
+        view.blit(img, img.get_rect(midtop=(r.centerx, r.y + 6 + i * 26)))
+
+
 def draw_umpire_chair(view, cam, x, y, iara, frame):
     """Cadeira alta de juíza (pés em x, y) com a IARA flutuando no assento."""
     x, y = round(x - cam.x), round(y - cam.y)
@@ -201,9 +231,20 @@ def draw_letterbox(screen, ui, k, text):
         ui.text(screen, text, theme.S, (240, 240, 236), (38, h - 23), anchor="midleft", shadow=False)
 
 
-def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, t):
-    """A lupa do olho da IARA: o chão em volta do quique ampliado 6x, a marca, a borda da linha e o
-    veredito. `line` = ("x" ou "y", coordenada da borda de dentro da linha); `t` vai de 0 a 1."""
+EYE_BALL = (214, 236, 70)
+EYE_IN, EYE_OUT = (120, 255, 140), (255, 110, 100)
+EYE_NEON = (176, 128, 255)
+
+
+def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, t, style="marca", path=(),
+             tick=0):
+    """A lupa do olho da IARA: o chão em volta do quique ampliado 6x, a borda da linha e o veredito.
+    `line` = ("x" ou "y", coordenada da borda de fora da linha); `t` vai de 0 a 1.
+
+    O que aparece no lugar do quique depende da quadra (`style`): "marca" (saibro) é a marca da bola no
+    chão; "rastro" (grama, que não marca) são as últimas posições da bola (`path`: [(x, y, z)] do mundo)
+    chegando e o ponto exato do quique; "neon" (quadra Soul) é a onda de neon no quique e a linha que
+    pisca verde (DENTRO) ou vermelho (FORA) depois do veredito."""
     w, h = screen.get_size()
     veil = pygame.Surface((w, h), pygame.SRCALPHA)
     veil.fill((6, 10, 22, round(140 * min(1.0, t * 4))))
@@ -223,7 +264,8 @@ def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, 
     patch = pygame.Surface(area.size)
     patch.blit(floor, (0, 0), area)
     mw, mh = MARK_SIZE
-    patch.blit(mark_image(235), (round(mark[0] - mw / 2) - area.x, round(mark[1] - mh / 2) - area.y))
+    if style == "marca":
+        patch.blit(mark_image(235), (round(mark[0] - mw / 2) - area.x, round(mark[1] - mh / 2) - area.y))
     lens = pygame.transform.scale(patch, (area.w * zoom_k, area.h * zoom_k)).convert_alpha()
     lens = lens.subsurface(pygame.Rect(0, 0, 2 * R, 2 * R).clip(lens.get_rect())).copy()
     scan = pygame.Surface((2 * R, 2 * R), pygame.SRCALPHA)
@@ -234,9 +276,26 @@ def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, 
     pygame.draw.line(scan, (*IARA_BLUE, 110), (10, round(oy)), (2 * R - 10, round(oy)), 1)
     ell = pygame.Rect(0, 0, mw * zoom_k, mh * zoom_k)
     ell.center = (round(ox), round(oy))
+    if style == "rastro":
+        _eye_path(scan, path, area, zoom_k, ell)
+    elif style == "neon":
+        k = (tick % 20) / 20
+        ring = ell.inflate(round(40 * k), round(16 * k))
+        pygame.draw.ellipse(scan, (*EYE_NEON, round(230 * (1 - k))), ring, 3)
+        pygame.draw.ellipse(scan, (*EYE_NEON, 120), ell)
     pygame.draw.ellipse(scan, (255, 240, 120, 255), ell, 3)
     axis, edge = line
-    if axis == "x":
+    verdict = t > 0.35
+    if style == "neon":                             # a linha inteira acesa, piscando a cor do veredito
+        on = verdict and (tick // 6) % 2 == 0
+        color = ((EYE_IN if inside else EYE_OUT) if on else EYE_NEON) + (240,)
+        if axis == "x":
+            ex = round((edge - area.x) * zoom_k)
+            pygame.draw.line(scan, color, (ex, 0), (ex, 2 * R), 5)
+        else:
+            ey = round((edge - area.y) * zoom_k)
+            pygame.draw.line(scan, color, (0, ey), (2 * R, ey), 5)
+    elif axis == "x":
         ex = round((edge - area.x) * zoom_k)
         for yy in range(12, 2 * R - 12, 12):
             pygame.draw.line(scan, (*IARA_BLUE, 230), (ex, yy), (ex, yy + 6), 2)
@@ -259,11 +318,33 @@ def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, 
     ui.text(screen, "OLHO DA IARA", theme.S, IARA_BLUE, pill.center, shadow=False)
     if iara is not None:
         screen.blit(iara, iara.get_rect(midright=(pill.x - 4, pill.centery - 2)))
-    if t > 0.35:
+    if verdict:
         sub = "TOCOU NA LINHA!" if inside and touched else "POR POUCO!" if inside else "POR UM TRIZ!"
         ui.text(screen, sub, theme.S, (255, 240, 120), (center[0], center[1] + R + 16))
         ui.text(screen, "DENTRO" if inside else "FORA", theme.XL, (120, 255, 140) if inside else (255, 110, 100),
                 (center[0], center[1] + R + 50))
+
+
+def _eye_path(scan, path, area, zoom_k, contact):
+    """Grama: a sombra do caminho da bola no chão (tracejada), a bola nas últimas posições (as mais
+    velhas mais apagadas) e o ponto exato do quique."""
+    pts = [((x - area.x) * zoom_k, (y - area.y) * zoom_k, z * zoom_k) for x, y, z in path]
+    for (ax, ay, _), (bx, by, _) in zip(pts, pts[1:]):
+        steps = max(1, round(math.hypot(bx - ax, by - ay) / 10))
+        for i in range(0, steps, 2):
+            k0, k1 = i / steps, min(1.0, (i + 1) / steps)
+            pygame.draw.line(scan, (20, 30, 20, 150), (ax + (bx - ax) * k0, ay + (by - ay) * k0),
+                             (ax + (bx - ax) * k1, ay + (by - ay) * k1), 3)
+    r = round(7 * zoom_k * 0.7)
+    n = len(pts)
+    for i, (x, y, z) in enumerate(pts[:-1]):
+        a = round(60 + 120 * (i + 1) / max(1, n - 1))
+        pygame.draw.circle(scan, (*EYE_BALL, a), (round(x), round(y - z)), r)
+        pygame.draw.circle(scan, (40, 44, 20, a), (round(x), round(y - z)), r, 2)
+    pygame.draw.ellipse(scan, (*EYE_BALL, 200), contact)
+    cx, cy = contact.center
+    pygame.draw.line(scan, (255, 255, 255, 230), (cx - 8, cy), (cx + 8, cy), 2)
+    pygame.draw.line(scan, (255, 255, 255, 230), (cx, cy - 8), (cx, cy + 8), 2)
 
 
 # ── o losango dos golpes (legenda da TV) ──────

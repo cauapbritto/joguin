@@ -21,6 +21,7 @@ DEFAULTS = {
     "futebol_partida": "3",     # futebol: 3, 5 ou 7 gols, ou "tempo" (T na escolha de personagem)
     "tenis_placar": "normal",   # tênis: normal (set até 4 games) ou relampago (tie-break até 11)
     "tenis_assistencia": "alta",    # tênis: alta, media ou desligada (tenis.TENNIS_ASSIST)
+    "tenis_quadra": "quadra_saibro",    # tênis: quadra_saibro, quadra_grama, quadra_tenis_soul ou aleatoria
     "versao_vista": "",     # última versão cujas novidades o jogador já viu (novidades.py)
     "ultimo_modo": "",      # último modo jogado: a tela de modos já abre nele
     "controles": {},        # botões trocados por controle: {nome: {perfil, luta, bola, zona}} (pad_profiles.py)

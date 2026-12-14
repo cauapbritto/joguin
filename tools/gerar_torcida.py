@@ -4,11 +4,13 @@ tools/gerar_pecas.py): a torcida, os gandulas, os juízes de linha e os fotógra
 Uso (na raiz do repositório):  python tools/gerar_torcida.py
 
 Sai em assets/pecas/:
-  torcida.png / torcida.json   os torcedores: uma linha por torcedor (pele, cabelo, roupa e acessório
+  torcida.png / torcida.json   os torcedores do saibro: uma linha por torcedor (pele, cabelo, roupa e acessório
                                sorteados), uma coluna por quadro: de frente (arquibancada de cima) e de
                                costas (a de baixo), cada um em ESTADOS (olhando para a esquerda, para o
                                meio e para a direita, as duas palmas, de pé com os braços para cima e o
                                "uuh" com as mãos na cabeça). Sentados: o colo fica na base do quadro.
+  torcida_grama.png / .json    a torcida da grama: roupa clara e muito chapéu de sol
+  torcida_soul.png / .json     a torcida da quadra Soul, à noite: roupa escura e bastão luminoso
   gandula_<cor>_<pose><n>.png   o gandula (2 tons de pele): agachado e de pé (de frente), correndo,
                                pegando a bola e jogando a bola (de lado, olhando para a direita)
   juiz_linha_<pose><n>.png      o juiz de linha sentado na cadeirinha (e com o braço para cima no FORA)
@@ -55,40 +57,80 @@ OTHER_SHIRTS = ((236, 188, 62), (90, 170, 100), (236, 236, 226), (150, 90, 200),
 MOUTH = (150, 70, 66)
 OPEN = (70, 30, 40)
 
+# grama: roupa clara, chapéu de sol e viseira
+LIGHT_SHIRTS = ((244, 244, 236), (250, 236, 200), (200, 228, 250), (226, 248, 208), (250, 220, 230),
+                (236, 226, 250), (250, 246, 180), (214, 240, 236))
+LIGHT_PANTS = ((236, 236, 226), (214, 196, 150), (170, 196, 226), (240, 230, 206), (150, 170, 130))
+EXTRAS_GRAMA = ("chapeu", "chapeu", "chapeu", "viseira", "viseira", "oculos", "bone", "nada")
+LIGHT_CAPS = ((244, 244, 236), (200, 228, 250), (240, 220, 140), (60, 140, 80))
+# Soul: roupa escura, luz de noite (tudo um pouco mais escuro e roxo) e o bastão luminoso
+DARK_SHIRTS = ((44, 40, 60), (30, 30, 40), (70, 34, 96), (24, 22, 32), (50, 56, 76), (90, 40, 70))
+DARK_PANTS = ((30, 30, 40), (40, 44, 60), (24, 22, 30), (56, 50, 70))
+EXTRAS_SOUL = ("nada", "nada", "nada", "bone", "oculos", "nada")
+STICKS = ((80, 255, 240), (255, 90, 220), (160, 255, 80), (200, 140, 255), (255, 210, 70))
+STICK_TIP = (255, 255, 255)
+LOOKS = ("saibro", "grama", "soul")
+FILES = {"saibro": "torcida", "grama": "torcida_grama", "soul": "torcida_soul"}
 
-def _team_shirts(team):
+
+def _mix(c, other, k):
+    return tuple(round(a + (b - a) * k) for a, b in zip(c, other))
+
+
+def _night(c):
+    """A cor sob a luz da noite da quadra Soul."""
+    return (round(c[0] * 0.72) + 6, round(c[1] * 0.66), min(255, round(c[2] * 0.86) + 14))
+
+
+def _team_shirts(team, look="saibro"):
     base = theme.TEAM_COLORS[team]
+    if look == "grama":                             # a cor do time, clarinha
+        base = _mix(base, (255, 255, 255), 0.35)
+    elif look == "soul":
+        base = shade(base, -18)
     return (base, shade(base, -14), shade(base, 10))
 
 
-def fan_specs():
-    """Os 40 torcedores (sempre os mesmos): 14 de azul (time 0), 14 de vermelho (time 1) e 12 com
-    outras cores. Uns poucos de cada time levam bandeirinha (desenhada no jogo, na cor do time)."""
-    rng = random.Random(SEED)
+def fan_specs(look="saibro"):
+    """Os 40 torcedores de cada quadra (sempre os mesmos): 14 de azul (time 0), 14 de vermelho (time 1) e
+    12 com outras cores. Uns poucos de cada time levam bandeirinha (desenhada no jogo, na cor do time).
+    Na grama a roupa é clara e quase todo mundo usa chapéu de sol ou viseira; na quadra Soul a roupa é
+    escura e 3 em cada 4 balançam um bastão luminoso."""
+    rng = random.Random(SEED + LOOKS.index(look))
+    others = {"grama": LIGHT_SHIRTS, "soul": DARK_SHIRTS}.get(look, OTHER_SHIRTS)
+    extras = {"grama": EXTRAS_GRAMA, "soul": EXTRAS_SOUL}.get(look, EXTRAS)
+    pants = {"grama": LIGHT_PANTS, "soul": DARK_PANTS}.get(look, PANTS)
+    caps = LIGHT_CAPS if look == "grama" else CAPS
     specs = []
     for i in range(FANS):
         team = 0 if i < 14 else 1 if i < 28 else None
         if team is None:
-            shirt = OTHER_SHIRTS[i % len(OTHER_SHIRTS)]
+            shirt = others[i % len(others)]
         else:
-            shirt = _team_shirts(team)[i % 3]
+            shirt = _team_shirts(team, look)[i % 3]
         style = rng.choice(STYLES)
-        extra = rng.choice(EXTRAS)
+        extra = rng.choice(extras)
         if style == "black" and extra in ("bone", "chapeu", "viseira"):
             extra = "nada"
-        specs.append({
+        spec = {
             "time": team,
             "tw": rng.choice((6, 8, 8, 10)),                # magro, médio, largo
             "skin": rng.choice(SKINS),
             "hair": rng.choice(HAIRS),
             "style": style,
             "extra": extra,
-            "cap": rng.choice(CAPS),
+            "cap": rng.choice(caps),
             "shirt": shirt,
             "stripes": team is not None and rng.random() < 0.35 or team is None and rng.random() < 0.2,
-            "pants": rng.choice(PANTS),
+            "pants": rng.choice(pants),
             "flag": team is not None and rng.random() < 0.3,
-        })
+        }
+        if look == "soul":
+            spec["stick"] = rng.choice(STICKS) if rng.random() < 0.75 else None
+            spec["flag"] = spec["flag"] and spec["stick"] is None       # a mão já está ocupada
+            for k in ("skin", "hair", "cap", "shirt", "pants"):
+                spec[k] = _night(spec[k])
+        specs.append(spec)
     return specs
 
 
@@ -255,17 +297,59 @@ def fan(s, view, state):
         b.r(arm_r, top, 1, 2, shirt)
         b.r(hx, hy - 1, 2, 1, skin)
         b.r(hx + 4, hy - 1, 2, 1, skin)
+    if s.get("stick"):
+        _stick(b, s["stick"], state, arm_r, top, hx, hy)
     return b.s
 
 
-def build_crowd():
-    specs = fan_specs()
+def _stick(b, color, state, arm_r, top, hx, hy):
+    """O bastão luminoso na mão direita: em pé na mão parada, balançando de um lado para o outro nas
+    palmas, para fora com os braços para cima e encostado na cabeça no "uuh"."""
+    if state in ("esq", "meio", "dir"):
+        a, z = (arm_r + 1, top + 4), (arm_r + 1, top - 1)
+    elif state == "palmas0":
+        a, z = (8, top), (5, top - 4)
+    elif state == "palmas1":
+        a, z = (10, top + 1), (13, top - 3)
+    elif state in ("pe0", "pe1"):
+        x = arm_r + (1 if state == "pe1" else 0)
+        a, z = (x, top - 8), (min(FAN_W - 1, x + 3), top - 5)
+    else:
+        a, z = (hx + 7, hy + 3), (hx + 7, hy - 1)
+    b.line(a, z, color, 1)
+    b.p(z[0], z[1], STICK_TIP)
+
+
+def _glow(img, color):
+    """Brilho do bastão: os pixels em volta dele (vazios ou do contorno) ganham a cor do bastão mais
+    escura e opaca (a faixa da torcida usa colorkey, então o brilho não pode ser translúcido)."""
+    w, h = img.get_size()
+    lit = {color, STICK_TIP}
+    stick = [(x, y) for y in range(h) for x in range(w) if tuple(img.get_at((x, y)))[:3] in lit]
+    dim = _mix(color, (0, 0, 0), 0.5)
+    on = set(stick)
+    for x, y in stick:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                nx, ny = x + dx, y + dy
+                if (nx, ny) in on or not (0 <= nx < w and 0 <= ny < h):
+                    continue
+                c = img.get_at((nx, ny))
+                if c.a < 200 or max(c.r, c.g, c.b) < 40:            # vazio ou contorno
+                    img.set_at((nx, ny), (*dim, 255))
+
+
+def build_crowd(look="saibro"):
+    specs = fan_specs(look)
     cw, ch = FAN_W * 2, FAN_H * 2
     cols = [(v, st) for v in VIEWS for st in STATES]
     atlas = pygame.Surface((cw * len(cols), ch * len(specs)), pygame.SRCALPHA)
+    keep = [EYE, OPEN] + ([*STICKS, STICK_TIP] if look == "soul" else [])
     for row, s in enumerate(specs):
         for col, (view, state) in enumerate(cols):
-            img = P.hd(fan(s, view, state), keep=[EYE, OPEN])
+            img = P.hd(fan(s, view, state), keep=keep)
+            if s.get("stick"):
+                _glow(img, s["stick"])
             atlas.blit(img, (col * cw, row * ch))
     info = {"cell": [cw, ch], "views": list(VIEWS), "states": list(STATES),
             "fans": [{"time": s["time"], "bandeira": s["flag"]} for s in specs]}
@@ -522,10 +606,12 @@ def build_staff():
 def main():
     pygame.init()
     OUT.mkdir(parents=True, exist_ok=True)
-    atlas, info = build_crowd()
-    pygame.image.save(atlas, str(OUT / "torcida.png"))
-    (OUT / "torcida.json").write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
-    print("ok torcida", atlas.get_size())
+    for look in LOOKS:
+        atlas, info = build_crowd(look)
+        name = FILES[look]
+        pygame.image.save(atlas, str(OUT / f"{name}.png"))
+        (OUT / f"{name}.json").write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        print("ok", name, atlas.get_size())
     for name, img in {**build_kids(), **build_staff()}.items():
         pygame.image.save(img, str(OUT / f"{name}.png"))
         print("ok", name, img.get_size())

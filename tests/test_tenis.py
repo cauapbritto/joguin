@@ -20,7 +20,7 @@ class Parado:
         me.steer(0, 0)
 
 
-def partida(assist="alta", placar="normal", human=True, cpu_ai=False):
+def partida(assist="alta", placar="normal", human=True, cpu_ai=False, quadra=None):
     """1 x 1: P1 (lado 0) num controle falso e o P2 (lado 1) parado ou com a CPU."""
     g = game()
     old = settings.get("tenis_assistencia"), settings.get("tenis_placar")
@@ -29,6 +29,8 @@ def partida(assist="alta", placar="normal", human=True, cpu_ai=False):
     try:
         g.session = Session("tenis1", [SlotSetup(1, char=INDEX["velocista"]),
                                        SlotSetup(2, char=INDEX["geada"], cpu=True)])
+        if quadra is not None:
+            g.session.map_key = quadra
         match = T.TennisMatch(g, g.session)
     finally:
         settings.change("tenis_assistencia", old[0])
@@ -1055,3 +1057,201 @@ class LosangoTest(unittest.TestCase):
               "controle" / "telas" / "Controle.kt").read_text(encoding="utf-8")
         for name in ("i_raquete", "i_balao", "i_curta", "i_mergulho"):
             self.assertIn(f"R.drawable.{name}", kt)
+
+
+class QuadrasTest(unittest.TestCase):
+    """v1.68: as quadras de grama e Soul (e a escolha da quadra, com ALEATÓRIA)."""
+
+    def test_tres_quadras_e_a_aleatoria(self):
+        from soulstrike import tenis_quadras as Q
+        from soulstrike.arena import MAPS_BY_KEY, TENNIS_MAPS
+        self.assertEqual(TENNIS_MAPS, Q.ORDER)
+        for key in Q.ORDER:
+            self.assertFalse(MAPS_BY_KEY[key].battle)
+        self.assertEqual([Q.label(k) for k in Q.CHOICES], ["SAIBRO", "GRAMA", "SOUL", "ALEATÓRIA"])
+        rng = random.Random(4)
+        self.assertEqual({Q.choose(Q.RANDOM, rng) for _ in range(60)}, set(Q.ORDER))
+        self.assertEqual(Q.choose("quadra_grama"), "quadra_grama")
+        self.assertIs(Q.of("arena_classica"), Q.SAIBRO)
+
+    def test_partida_usa_a_quadra_da_sessao(self):
+        from soulstrike import tenis_quadras as Q
+        for key in Q.ORDER:
+            match, *_ = partida(quadra=key)
+            self.assertIs(match.court, Q.QUADRAS[key])
+            self.assertEqual(match.arena.cfg.key, key)
+            self.assertEqual((match.ball.keep, match.ball.roll), Q.QUADRAS[key].spin)
+            self.assertIn(Q.QUADRAS[key].name, match._board_lines()[2][0])
+        match, *_ = partida(quadra="arena_classica")          # qualquer outro mapa: saibro
+        self.assertIs(match.court, Q.SAIBRO)
+
+    def test_grama_e_rapida_e_baixa(self):
+        from soulstrike import tenis_quadras as Q
+
+        def quique(q):
+            vx, vy, vz, _ = T.plan_shot(300, 500, 40, 1300, 520, T.BASE_SPEED)
+            path = T.predict(300, 500, 40, vx, vy, vz, spin=q.spin)
+            first = next(i for i, p in enumerate(path) if p[3] >= 1)
+            second = next(i for i, p in enumerate(path) if p[3] >= 2)
+            top = max(p[2] for p in path[first:second])
+            return top, path[second][0] - path[first][0]
+        saibro, grama, soul = quique(Q.SAIBRO), quique(Q.GRAMA), quique(Q.SOUL)
+        self.assertLess(grama[0], soul[0])          # sobe menos
+        self.assertLess(soul[0], saibro[0])
+        self.assertGreater(grama[1] / grama[0], saibro[1] / saibro[0])  # baixa e comprida: corre rente ao chão
+
+    def test_mergulho_escorrega_na_grama(self):
+        def distancia(quadra):
+            match, p1, *_ = partida(quadra=quadra)
+            p1.x, p1.y = 400.0, 500.0
+            p1.t_dive_dir = (0.0, 1.0)
+            p1.t_dive = T.DIVE_FRAMES
+            while p1.t_dive or p1.t_down:
+                match._dive_step(p1)
+            return p1.y - 500.0
+        self.assertGreater(distancia("quadra_grama"), distancia("quadra_saibro") * 1.25)
+
+    def test_grama_nao_marca_e_vai_gastando_no_fundo(self):
+        from soulstrike import tenis_quadras as Q
+        match, *_ = partida(quadra="quadra_grama")
+        match.particles.clear()
+        match._mark_bounce(700, 520)
+        self.assertEqual(match.marks, [])
+        self.assertTrue(match.particles)
+        self.assertTrue(all(p.color in Q.GRAMA.dust for p in match.particles))
+        floor = match.arena.floor
+        before = floor.get_at((T.TCourt.LEFT - 40, 500))
+        for _ in range(300):
+            match.fx.step_on(T.TCourt.LEFT - 40, 500, random.Random(1))
+        self.assertEqual(match.fx.wear, 300)
+        self.assertNotEqual(floor.get_at((T.TCourt.LEFT - 40, 500)), before)
+        match.fx.step_on(T.TCourt.NET_X, 500)                 # no meio da quadra a grama não gasta
+        self.assertEqual(match.fx.wear, 300)
+        saibro, *_ = partida(quadra="quadra_saibro")
+        saibro._mark_bounce(700, 520)
+        self.assertEqual(len(saibro.marks), 1)
+
+    def test_quadra_soul_acende_a_linha_do_quique(self):
+        from soulstrike import tenis_quadras as Q
+        match, *_ = partida(quadra="quadra_tenis_soul")
+        match._mark_bounce(T.TCourt.LEFT + 6, 560)            # do lado da linha de fundo
+        self.assertEqual(match.marks, [])
+        self.assertEqual(len(match.fx.glows), 1)
+        x, y, w, h, _ = match.fx.glows[0]
+        self.assertLessEqual(x, T.TCourt.LEFT)
+        self.assertGreater(h, w)                             # a linha de fundo (em pé) acende
+        self.assertEqual(len(match.fx.ripples), 1)
+        match._mark_bounce(700, 380)                         # longe das linhas: só a onda
+        self.assertEqual(len(match.fx.glows), 1)
+        self.assertEqual(len(match.fx.ripples), 2)
+        for _ in range(Q.GLOW_FRAMES):
+            match.fx.update()
+        self.assertEqual(match.fx.glows, [])
+        self.assertEqual(match.fx.ripples, [])
+
+    def test_bola_forte_pega_fogo_so_na_soul(self):
+        for quadra, fogo in (("quadra_tenis_soul", True), ("quadra_saibro", False)):
+            match, *_ = partida(quadra=quadra)
+            b = match.ball
+            b.held_by = None
+            b.hidden = False
+            b.x, b.y, b.z, b.vx, b.vy = 600.0, 500.0, 40.0, 12.0, 0.0
+            b.hot = "chapada"
+            self.assertEqual(b.fire, fogo)
+            self.assertEqual(bool(match.fx.embers(b)), fogo)
+            b.hot = None
+            self.assertEqual(match.fx.embers(b), [])
+
+    def test_olho_da_iara_de_cada_quadra(self):
+        import pygame
+        g = game()
+        screen = pygame.Surface((960, 540))
+        for quadra, style in (("quadra_saibro", "marca"), ("quadra_grama", "rastro"), ("quadra_tenis_soul", "neon")):
+            match, *_ = partida(quadra=quadra)
+            self.assertEqual(match.court.eye, style)
+            match.ball_path = [(T.TCourt.LEFT + 40 - 9 * i, 500.0, 8.0 * i) for i in range(6, -1, -1)]
+            b = match.ball
+            b.x, b.y = T.TCourt.LEFT - T.SLACK_X + 2, 500.0
+            match.hitter = 1
+            match._check_line(b, (T.TCourt.LEFT, 275, T.TCourt.NET_X, 725), 0, True)
+            self.assertIsNotNone(match.eye)
+            self.assertEqual(len(match.eye["path"]), 7)
+            for t in (5, 40, 70):
+                match.eye["t"] = t
+                match.draw(screen, g.ui)
+
+    def test_telao_e_holofotes_da_soul(self):
+        import pygame
+        g = game()
+        view = pygame.Surface((960, 540))
+        for quadra in ("quadra_saibro", "quadra_grama", "quadra_tenis_soul"):
+            match, *_ = partida(quadra=quadra)
+            match.camera.x = match.camera.y = 0
+            match.draw_under(view, match.camera)
+            match.draw_over_walls(view, match.camera)
+            match.draw(view, g.ui)
+        self.assertTrue(match.court.big_board)
+
+    def test_torcida_de_cada_quadra(self):
+        import json
+        from soulstrike import tenis_estadio as E
+        for look, atlas in (("saibro", "torcida"), ("grama", "torcida_grama"), ("soul", "torcida_soul")):
+            info = json.loads((ROOT / "assets" / "pecas" / f"{atlas}.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(info["fans"]), 40)
+            self.assertTrue((ROOT / "assets" / "pecas" / f"{atlas}.png").is_file())
+            crowd = E.Torcida(game().assets, T.TCourt.W, T.TCourt.NET_X, [(0, "velocista", "Velocista")], look=look)
+            self.assertEqual(crowd.atlas_name, atlas)
+        import sys
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import gerar_torcida as G
+        finally:
+            sys.path.remove(str(ROOT / "tools"))
+        soul = G.fan_specs("soul")
+        self.assertGreater(sum(1 for s in soul if s["stick"]), 20)       # bastão luminoso
+        grama = G.fan_specs("grama")
+        self.assertGreater(sum(1 for s in grama if s["extra"] in ("chapeu", "viseira")), 15)
+        self.assertNotIn("stick", G.fan_specs("saibro")[0])
+
+    def test_escolhe_a_quadra_na_tela_dos_personagens(self):
+        import pygame
+        from soulstrike import tenis_quadras as Q
+        from soulstrike.scenes.select import CharSelectScene
+        old = settings.get("tenis_quadra")
+        try:
+            settings.change("tenis_quadra", "quadra_saibro")
+            g = game()
+            g.session = Session("tenis1", [SlotSetup(1, char=0), SlotSetup(2, char=1, cpu=True)])
+            scene = CharSelectScene(g)
+            self.assertEqual(scene.rule_rows()[0][:2], ("QUADRA", "SAIBRO"))
+            scene.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHTBRACKET, mod=0, unicode="]"))
+            self.assertEqual(settings.get("tenis_quadra"), "quadra_grama")
+            scene.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LEFTBRACKET, mod=0, unicode="["))
+            scene.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LEFTBRACKET, mod=0, unicode="["))
+            self.assertEqual(settings.get("tenis_quadra"), Q.RANDOM)
+            scene.draw(g.screen)                            # a miniatura das três com o "?"
+            for card in scene.cards:
+                card.ready = True
+            for _ in range(60):
+                scene.update()
+            self.assertIn(g.session.map_key, Q.ORDER)       # ALEATÓRIA: sorteou uma das três
+            settings.change("tenis_quadra", "quadra_tenis_soul")
+            g.session = Session("tenis1", [SlotSetup(1, char=0), SlotSetup(2, char=1, cpu=True)])
+            scene = CharSelectScene(g)
+            scene.draw(g.screen)
+            for card in scene.cards:
+                card.ready = True
+            for _ in range(60):
+                scene.update()
+            self.assertEqual(g.session.map_key, "quadra_tenis_soul")
+        finally:
+            settings.change("tenis_quadra", old)
+
+    def test_assistencia_vale_nas_tres_quadras(self):
+        from soulstrike.tenis_simulacao import simulate
+        g = game()
+        for quadra in ("quadra_grama", "quadra_tenis_soul"):
+            alta = simulate(g, "alta", points=40, seed=1, quadra=quadra)
+            desligada = simulate(g, "desligada", points=40, seed=1, quadra=quadra)
+            self.assertGreaterEqual(alta["bola_dentro"], 0.85, quadra)
+            self.assertGreater(alta["bola_dentro"], desligada["bola_dentro"], quadra)

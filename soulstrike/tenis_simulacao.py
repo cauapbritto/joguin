@@ -127,8 +127,9 @@ class JogadorSimulado:
             self.stick = self._aim if self._shot == "golpe" else (0.0, self._aim[1])
 
 
-def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a=0, char_b=1):
-    """Joga `points` pontos (pessoa simulada no lado 0 contra a CPU) e devolve os números."""
+def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a=0, char_b=1,
+             quadra="quadra_saibro"):
+    """Joga `points` pontos (pessoa simulada no lado 0 contra a CPU) na `quadra` e devolve os números."""
     from . import settings
     from .session import Session, SlotSetup
     from .tenis import TennisMatch
@@ -139,6 +140,7 @@ def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a
     try:
         game.session = Session("tenis1", [SlotSetup(1, char=char_a), SlotSetup(2, char=char_b, cpu=True)])
         game.session.difficulty = difficulty
+        game.session.map_key = quadra
         match = TennisMatch(game, game.session)
     finally:
         settings.change("tenis_assistencia", old[0])
@@ -162,6 +164,7 @@ def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a
     n = max(1, match.stats["pontos"])
     return {
         "assistencia": assist,
+        "quadra": quadra,
         "pontos": match.stats["pontos"],
         "bola_dentro": me.t_shots_in / max(1, cpu.t_shots_in + cpu.t_serves_in),
         "golpe_dentro": me.t_shots_in / max(1, me.t_shots),
@@ -174,14 +177,15 @@ def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a
     }
 
 
-def report(game, points=80, seeds=(1, 2, 3)):
-    """Tabela das 3 assistências (média de algumas sementes)."""
+def report(game, points=80, seeds=(1, 2, 3), quadra="quadra_saibro"):
+    """Tabela das 3 assistências numa quadra (média de algumas sementes)."""
     rows = []
     for assist in ASSIST_ORDER:
-        runs = [simulate(game, assist, points, seed) for seed in seeds]
+        runs = [simulate(game, assist, points, seed, quadra=quadra) for seed in seeds]
         avg = {k: sum(r[k] for r in runs) / len(runs) for k in ("bola_dentro", "golpe_dentro", "saque_dentro",
                                                                  "troca_media", "cpu_dentro")}
         avg["assistencia"] = assist
+        avg["quadra"] = quadra
         avg["maior_rali"] = max(r["maior_rali"] for r in runs)
         rows.append(avg)
     return rows

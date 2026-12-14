@@ -1,7 +1,8 @@
 """Modo TÊNIS, etapa 1: protótipo 1 x 1 contra a CPU (ou contra o P2).
 
-A quadra é de saibro, deitada como a do basquete: um jogador na esquerda, o outro na direita e a
-rede em pé no meio. A bola tem altura (z), gravidade e quique. O que faz o tênis caber num jogo de
+A quadra (saibro, grama ou Soul, de tenis_quadras.py) fica deitada como a do basquete: um jogador na
+esquerda, o outro na direita e a rede em pé no meio. Cada quadra tem o seu quique (lento e alto no
+saibro, rápido e baixo na grama). A bola tem altura (z), gravidade e quique. O que faz o tênis caber num jogo de
 sofá é a assistência:
 
 - marca no chão: no instante do golpe aparece um X onde a bola vai quicar;
@@ -34,6 +35,7 @@ import pygame
 from . import config, pad_profiles, rumble, settings, theme
 from . import tenis_arte as arte
 from . import tenis_estadio as estadio
+from . import tenis_quadras as quadras
 from .ai import BALL_DIFFICULTIES
 from .controls import key_label
 from .entities import Entity, Particle
@@ -42,8 +44,7 @@ from .matches import Match, Result, _separate
 from .net.remote import hub
 from .tenis_placar import LENGTH_LABELS, Placar
 
-MAP_KEY = "quadra_saibro"
-CLAY_DUST = ((226, 156, 112), (206, 130, 90), (240, 190, 150))
+MAP_KEY = "quadra_saibro"            # sem escolha: saibro (as quadras ficam em tenis_quadras)
 
 
 class TCourt:
@@ -102,8 +103,8 @@ class TCourt:
 
 # ── a bola ────────────────────────────────────────────────────────────
 GRAVITY = 0.2                   # a bola de tênis cai mais devagar que a de basquete (efeito de topspin)
-BOUNCE_KEEP = 0.58              # quanto do vz sobra no quique
-ROLL_KEEP = 0.72                # e do vx/vy (o saibro segura a bola)
+BOUNCE_KEEP = quadras.SAIBRO.keep      # quanto do vz sobra no quique (no saibro; cada quadra tem o seu)
+ROLL_KEEP = quadras.SAIBRO.roll        # e do vx/vy (o saibro segura a bola)
 CLEARANCE = 12                  # folga mínima por cima da rede num golpe bom
 HIT_Z = 34                      # altura da raquete no golpe
 SERVE_Z = 110                   # altura do contato no saque
@@ -149,7 +150,7 @@ SERVE_SPEED = (17.0, 14.0)      # 1º e 2º saque
 MISS_SCATTER = 230              # tempo muito ruim: a bola sai bem torta
 POINT_PAUSE = 100               # quadros entre o fim do ponto e o próximo saque
 MARK_LIFE = 900                 # quadros até a marca do quique sumir do saibro
-LINE_W = 5                      # largura das linhas da quadra (arena._tennis_court)
+LINE_W = quadras.LINE_W               # largura das linhas da quadra (tenis_quadras.line_rects)
 # a marca da bola (arte.MARK_SIZE, 20 x 8) que encosta na linha vale: dentro (a regra do saibro)
 SLACK_X = LINE_W / 2 + 10
 SLACK_Y = LINE_W / 2 + 4
@@ -175,7 +176,7 @@ DIVE_DOWN = 30                  # depois fica no chão meio segundo
 DIVE_COOLDOWN = 24
 LOB_FRAMES = 104                # o balão fica tanto tempo no ar (alto: uns 270 px)
 DROP_FRAMES = 62                # a curtinha
-DROP_SPIN = (0.34, 0.45)        # efeito da curtinha: o quique guarda pouco da altura e da velocidade
+DROP_SPIN = quadras.SAIBRO.drop       # efeito da curtinha: o quique guarda pouco da altura e da velocidade
 NEAR_LINE = 40                  # bola fora por até isso da linha (sem o olho): a torcida faz "uuh"
 NOW_SLACK = 30                  # o GOLPE do celular pulsa com o tenista até tanto além do alcance
 # o estádio (tenis_estadio): gandulas (o da rede agachado, os 4 do fundo de pé), juízes de linha e fotógrafos
@@ -328,6 +329,7 @@ class TennisBall(Entity):
         self.keep, self.roll = BOUNCE_KEEP, ROLL_KEEP       # efeito no quique (a curtinha quase não sobe)
         self.hot = None                 # golpe forte (chapada, smash): o rastro fica vermelho
         self.hidden = False             # na mão do gandula ou voando até quem saca (tenis_estadio)
+        self.fire = False               # quadra Soul: a bola forte pega fogo
 
     @property
     def sort_y(self):
@@ -354,14 +356,23 @@ class TennisBall(Entity):
         shadow = pygame.Surface((sw, sh), pygame.SRCALPHA)
         pygame.draw.ellipse(shadow, (0, 0, 0, 100), shadow.get_rect())
         surf.blit(shadow, (gx - sw // 2, gy + 4 - sh // 2))
-        trail = (255, 120, 60) if self.hot else BALL_COLOR
-        for i, (tx, ty) in enumerate(self.trail):
-            a = 30 + i * 18 + (30 if self.hot else 0)
-            dot = pygame.Surface((10, 10), pygame.SRCALPHA)
-            pygame.draw.circle(dot, (*trail, a), (5, 5), 4 if self.hot else 3)
-            surf.blit(dot, (round(tx - camera.x) - 5, round(ty - camera.y) - 5))
         sx, sy = gx, gy - round(self.z)
         r = self.radius
+        if self.hot and self.fire:                  # quadra Soul: a bola forte pega fogo
+            n = len(self.trail)
+            for i, (tx, ty) in enumerate(self.trail):
+                k = (i + 1) / (n + 1)
+                c = quadras.FIRE[min(len(quadras.FIRE) - 1, round((1 - k) * 3))]
+                pygame.draw.circle(surf, c, (round(tx - camera.x), round(ty - camera.y)), round(2 + 5 * k))
+            pygame.draw.circle(surf, quadras.FIRE[1], (sx, sy), r + 4)
+            pygame.draw.circle(surf, quadras.FIRE[0], (sx, sy), r + 2)
+        else:
+            trail = (255, 120, 60) if self.hot else BALL_COLOR
+            for i, (tx, ty) in enumerate(self.trail):
+                a = 30 + i * 18 + (30 if self.hot else 0)
+                dot = pygame.Surface((10, 10), pygame.SRCALPHA)
+                pygame.draw.circle(dot, (*trail, a), (5, 5), 4 if self.hot else 3)
+                surf.blit(dot, (round(tx - camera.x) - 5, round(ty - camera.y) - 5))
         if self.squash:
             rect = pygame.Rect(0, 0, r * 2 + 3, r * 2 - 3)
             rect.center = (sx, sy + 1)
@@ -428,7 +439,10 @@ class TennisMatch(Match):
     INPUT_LAYOUT = "tennis"             # teclas do futebol; no controle, Y = CURTA e RB = SUPER
 
     def __init__(self, game, session):
-        super().__init__(game, session, MAP_KEY)
+        key = session.map_key if session.map_key in quadras.QUADRAS else MAP_KEY
+        super().__init__(game, session, key)
+        self.court = quadras.of(key)
+        self.fx = quadras.Efeitos(self.court, self.arena.floor)
         self.assist_key = settings.get("tenis_assistencia")
         self.assist = TENNIS_ASSIST.get(self.assist_key, TENNIS_ASSIST["alta"])
         self.placar = Placar(settings.get("tenis_placar"), first_server=0)
@@ -461,6 +475,7 @@ class TennisMatch(Match):
             f.t_dive_dir = (0.0, 0.0)
             f.t_down = 0                # quadros no chão depois do mergulho
             f.t_dive_cd = 0
+            f.t_slide = 0.0             # grama: quanto ainda escorrega no chão depois do mergulho
             f.t_kinds = {}              # quantos de cada golpe (chapada, balão, curtinha...)
             f.t_anim = "golpe_dir"      # pose do último golpe (saque, golpe_dir, golpe_esq, voleio, smash, balao)
             f.t_rang = float(arte.IDLE_ANGLE)   # ângulo da raquete (olhando para a direita), gira suave
@@ -474,6 +489,7 @@ class TennisMatch(Match):
                 self.controllers[f] = game.inputs[setup.slot]
             self.rackets.append(RacketLayer(f))
         self.ball = TennisBall(TCourt.NET_X, TCourt.MID_Y)
+        self.ball.fire = self.court.fire
         self.state = "saque"            # saque | lance | rali | ponto | fim
         self.pause = 0                  # quadros até o próximo saque
         self.after = None               # o que vem depois da pausa: "saque" (mesmo ponto) | "ponto" | "fim"
@@ -497,7 +513,8 @@ class TennisMatch(Match):
         self.result_side = None
         self.stats = {"pontos": 0, "dentro": 0, "golpes": 0, "saques": 0, "saques_dentro": 0}
         self.marks = []                 # marcas do quique no saibro: [x, y, idade]
-        self.eye = None                 # olho da IARA aberto: {x, y, axis, edge, inside, t}
+        self.eye = None                 # olho da IARA aberto: {x, y, axis, edge, inside, t, path}
+        self.ball_path = []             # últimas posições da bola (x, y, z): o rastro no olho da IARA (grama)
         self.eyes = 0                   # quantas vezes o olho abriu
         self.tslow = 0                  # quadros de tela de câmera lenta que faltam
         self.tslow_len = 0
@@ -510,7 +527,7 @@ class TennisMatch(Match):
         self._iara = {}
         players = [(f.side, f.stats.key, f.stats.name) for f in self.fighters]
         self.crowd = estadio.Torcida(self.assets, TCourt.W, TCourt.NET_X, players,
-                                     seed=sum(ord(c) for _, key, _ in players for c in key))
+                                     seed=sum(ord(c) for _, key, _ in players for c in key), look=self.court.crowd)
         self.crew = estadio.Equipe(KID_POSTS, LINE_JUDGES, PHOTOGRAPHERS, KID_BOUNDS, TCourt.NET_X)
         self._setup_point()
 
@@ -579,7 +596,7 @@ class TennisMatch(Match):
             f.t_charging = f.t_hold_ok = False
             f.t_dive = f.t_down = 0
         self.ball.held_by = srv
-        self.ball.set_spin()
+        self.ball.set_spin(*self.court.spin)
         self.ball.hot = None
         self.path = []
         self.ball.vx = self.ball.vy = self.ball.vz = 0.0
@@ -904,7 +921,8 @@ class TennisMatch(Match):
         # profundidade: para a frente = funda, para trás = curta; sem mexer, a de cada golpe
         push = stick[0] * toward
         aimed = abs(stick[1]) > 0.3 or abs(push) > 0.4
-        spin = (BOUNCE_KEEP, ROLL_KEEP)
+        court = self.court
+        spin = court.spin
         clearance = CLEARANCE
         flight = None                       # quadros no ar (balão e curtinha), em vez da velocidade
         risk = 1.0
@@ -917,8 +935,8 @@ class TennisMatch(Match):
             depth = 0.16 + 0.3 * (1 - max(0.0, q))          # curtinha ruim fica comprida e quica alto
             flight = DROP_FRAMES
             good = max(0.0, q)
-            spin = (DROP_SPIN[0] + (BOUNCE_KEEP - DROP_SPIN[0]) * (1 - good),
-                    DROP_SPIN[1] + (ROLL_KEEP - DROP_SPIN[1]) * (1 - good))
+            spin = (court.drop[0] + (court.keep - court.drop[0]) * (1 - good),
+                    court.drop[1] + (court.roll - court.drop[1]) * (1 - good))
             clearance = 6
             risk = 1.3
         elif kind == "smash":
@@ -1078,6 +1096,11 @@ class TennisMatch(Match):
             self.cheer -= 1
         self.crowd.update(self.ball.x, self.state == "rali" and self.rally >= estadio.HOT_RALLY)
         self.crew.update(self)
+        self.fx.update()
+        if self.court.key == quadras.GRAMA.key and self.frame % 10 == 0:
+            for f in self.fighters:                 # a grama vai gastando onde os pés passam
+                if math.hypot(f.vx, f.vy) > 1.0:
+                    self.fx.step_on(f.x, f.y + FEET)
         for m in self.marks:
             m[2] += 1
         if self.marks and self.marks[0][2] >= MARK_LIFE:
@@ -1182,18 +1205,30 @@ class TennisMatch(Match):
             f.spin = lean * 85 if f.t_down > 4 else lean * 85 * f.t_down / 4
         if f.t_dive:
             t = 1 - f.t_dive / DIVE_FRAMES
-            step = DIVE_STEP * (1.3 - t)
-            f.x += f.t_dive_dir[0] * step
-            f.y += f.t_dive_dir[1] * step
-            f.y = min(max(f.y, 60.0), TCourt.H - 60.0)
-            f.x = min(max(f.x, 60.0), TCourt.W - 60.0)
+            step = DIVE_STEP * self.court.dive * (1.3 - t)
+            self._dive_move(f, step)
             f.t_dive -= 1
             if f.t_dive == 0:
                 f.t_down = DIVE_DOWN
+                f.t_slide = self.court.slide
                 self.dust(f.x, f.y + FEET, 6)
                 self.assets.play("passo_pesado", 0.3, at=f.x)
         elif f.t_down:
             f.t_down -= 1
+            slide = getattr(f, "t_slide", 0.0)
+            if slide > 0.5:                             # grama: o corpo escorrega no chão
+                self._dive_move(f, slide)
+                f.t_slide = slide * 0.78
+                for _ in range(3):
+                    self.fx.step_on(f.x, f.y + FEET)
+                if self.frame % 2 == 0:
+                    self._bits(f.x, f.y + FEET, 2)
+
+    def _dive_move(self, f, step):
+        f.x += f.t_dive_dir[0] * step
+        f.y += f.t_dive_dir[1] * step
+        f.y = min(max(f.y, 60.0), TCourt.H - 60.0)
+        f.x = min(max(f.x, 60.0), TCourt.W - 60.0)
 
     def _pose_of(self, f):
         """Pose do tenista: preparação com o golpe armado, contato e terminação depois da raquetada,
@@ -1336,9 +1371,13 @@ class TennisMatch(Match):
             b.squash -= 1
         if self.frame % 2 == 0 and math.hypot(b.vx, b.vy) > 6:
             b.trail.append((b.x, b.y - b.z))
-            b.trail = b.trail[-4:]
+            b.trail = b.trail[-(6 if b.fire and b.hot else 4):]
         elif b.trail and self.frame % 4 == 0:
             b.trail.pop(0)
+        self.ball_path.append((b.x, b.y, b.z))
+        self.ball_path = self.ball_path[-8:]
+        for x, y, vx, vy, color in self.fx.embers(b):     # quadra Soul: brasas da bola em fogo
+            self.particles.append(Particle(x, y, vx, vy, color, random.randint(10, 16), random.choice((2, 3)), -0.02))
         # rede: a bola que passa por ela baixa demais bate e cai
         if (before - TCourt.NET_X) * (b.x - TCourt.NET_X) <= 0 and before != b.x \
                 and abs(b.y - TCourt.MID_Y) < TCourt.NET_POST and b.z < TCourt.NET_H:
@@ -1438,20 +1477,28 @@ class TennisMatch(Match):
                 self.crowd.uuh()
             return
         self.crowd.uuh()
-        self.eye = {"x": b.x, "y": b.y, "axis": axis, "edge": edge, "inside": inside, "t": 0}
+        self.eye = {"x": b.x, "y": b.y, "axis": axis, "edge": edge, "inside": inside, "t": 0,
+                    "path": list(self.ball_path)}
         self.eyes += 1
         self.assets.play("click", 0.45, at=b.x)
 
     def _mark_bounce(self, x, y):
-        """Marca e poeira do quique no saibro."""
+        """O que o quique deixa: marca e poeira no saibro, folhinhas na grama, a linha acesa e a onda de
+        neon na quadra Soul."""
         if not (60 < x < TCourt.W - 60 and 90 < y < TCourt.H - 90):
             return
-        self.marks.append([x, y, 0])
-        self.marks = self.marks[-16:]
-        for _ in range(6):
+        if self.court.marks:
+            self.marks.append([x, y, 0])
+            self.marks = self.marks[-16:]
+        self.fx.bounce(x, y)
+        self._bits(x, y, 6)
+
+    def _bits(self, x, y, n):
+        """Poeira do saibro, folhinhas da grama ou faíscas de neon, na cor da quadra."""
+        for _ in range(n):
             self.particles.append(Particle(x + random.uniform(-6, 6), y + random.uniform(-3, 3),
                                            random.uniform(-1.4, 1.4), random.uniform(-1.6, -0.4),
-                                           random.choice(CLAY_DUST), random.randint(16, 28),
+                                           random.choice(self.court.dust), random.randint(16, 28),
                                            random.choice((3, 4)), 0.05))
 
     def _out_of_world(self):
@@ -1588,7 +1635,8 @@ class TennisMatch(Match):
 
     def _board_lines(self):
         p = self.placar
-        games = f"GAMES {p.games[0]}-{p.games[1]}  SAIBRO" if p.length == "normal" else "RELÂMPAGO  SAIBRO"
+        name = self.court.name
+        games = f"GAMES {p.games[0]}-{p.games[1]}  {name}" if p.length == "normal" else f"RELÂMPAGO  {name}"
         return [("SOUL STRIKE OPEN", theme.BRASS), (f"{p.call(0)}  -  {p.call(1)}", (120, 255, 140)),
                 (games, (200, 210, 230))]
 
@@ -1597,10 +1645,14 @@ class TennisMatch(Match):
         alta, o ponto certo de bater."""
         t = self.frame
         self.crowd.draw(view, cam, t)
+        self.fx.draw_spots(view, cam, t)
         flash = None
         if self.banner and self.banner_age < 70 and (t // 8) % 2 == 0 and self.eye is None:
             flash = (self.banner[0], self.banner[2])
-        arte.draw_scoreboard(view, cam, self.assets, TCourt.NET_X + 130, 6, self._board_lines(), flash)
+        if self.court.big_board:
+            arte.draw_big_board(view, cam, self.assets, TCourt.NET_X + 100, 2, self._board_lines(), flash, t)
+        else:
+            arte.draw_scoreboard(view, cam, self.assets, TCourt.NET_X + 130, 6, self._board_lines(), flash)
         self.crew.draw(view, cam, self.ball.x)
         if self.mark is not None and not self.dead:
             x, y = round(self.mark[0] - cam.x), round(self.mark[1] - cam.y)
@@ -1621,7 +1673,8 @@ class TennisMatch(Match):
 
     def draw_over_walls(self, view, cam):
         """Marcas do quique (por cima das linhas: a bola risca o saibro), a rede de lado e a cadeira
-        alta da IARA ao lado do poste de cima."""
+        alta da IARA ao lado do poste de cima. Na quadra Soul, a linha acesa e a onda de neon do quique."""
+        self.fx.draw_floor(view, cam, self.frame)
         arte.draw_marks(view, cam, self.marks, MARK_LIFE)
         arte.draw_net(view, cam, TCourt.NET_X, TCourt.MID_Y - TCourt.NET_POST, TCourt.MID_Y + TCourt.NET_POST,
                       TCourt.NET_H)
@@ -1656,7 +1709,8 @@ class TennisMatch(Match):
         if self.eye is not None:
             e = self.eye
             arte.draw_eye(screen, ui, self.arena.floor, (e["x"], e["y"]), (e["axis"], e["edge"]), e["inside"],
-                          e["inside"], cam.to_screen(e["x"], e["y"]), self._iara_img(30), e["t"] / EYE_FRAMES)
+                          e["inside"], cam.to_screen(e["x"], e["y"]), self._iara_img(30), e["t"] / EYE_FRAMES,
+                          style=self.court.eye, path=e.get("path", ()), tick=e["t"])
 
     def _draw_hud_layer(self, screen, ui):
         # as faixas da câmera lenta ficam por baixo do placar (por cima, escondiam a linha do P1)
@@ -1862,7 +1916,7 @@ class TennisAI:
         match.hold(me, False)
         if match.hitter == me.side and self.last_rally != match.rally:
             self.last_rally = match.rally          # acabou de bater: decide se sobe à rede
-            strong = match.ball.hot is not None or match.ball.keep < BOUNCE_KEEP - 0.05
+            strong = match.ball.hot is not None or match.ball.keep < match.court.keep - 0.05
             chance = self.tcfg["net"] * (2.0 if strong else 0.3)
             self.at_net = self.rng.random() < chance
         # sem bola vindo: volta para o fundo (ou fica na rede, se subiu)

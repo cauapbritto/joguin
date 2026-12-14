@@ -495,9 +495,18 @@ def tv_mansao(screen, ui, rect, t):
     ui.text(screen, "47°C", theme.S, theme.EMBER, (rect.x + 40 + 20, rect.y + 46 + heat))
 
 
-def tv_tenis(screen, ui, rect, t):
+def tv_tenis_quadras(screen, ui, rect, t):
+    """TÊNIS: o mesmo rali passando pelas três quadras (saibro, grama e a Soul), uma a cada ida e volta."""
+    covers = ("tenis", "tenis_grama", "tenis_soul")
+    cover = covers[(t // 240) % len(covers)]
+    tv_tenis(screen, ui, rect, t, cover)
+    names = {"tenis": "SAIBRO", "tenis_grama": "GRAMA", "tenis_soul": "SOUL"}
+    ui.text(screen, names[cover], theme.S, theme.BRASS, (rect.right - 60, rect.y + 40))
+
+
+def tv_tenis(screen, ui, rect, t, cover="tenis"):
     """TÊNIS: rali na quadra de saibro, com o X no chão onde a bola vai quicar e a IARA de juíza."""
-    _cover(screen, ui, "tenis", rect)
+    _cover(screen, ui, cover, rect)
     net = rect.centerx
     for y in range(rect.y + 26, rect.bottom - 22, 6):             # a rede, vista de cima
         pygame.draw.line(screen, (40, 36, 44), (net - 3, y), (net + 3, y + 3))
@@ -535,8 +544,9 @@ def tv_tenis(screen, ui, rect, t):
 
 
 FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
-           "tenis": tv_tenis}
+           "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras}
 TV_TOPIC["tenis"] = "tenis"
+TV_TOPIC["tenis_quadras"] = "tenis"
 FOOTAGE.update(plantao_extra.FOOTAGE)                    # a edição extraordinária da 1.56.0
 TV_TOPIC.update(plantao_extra.TOPIC)
 

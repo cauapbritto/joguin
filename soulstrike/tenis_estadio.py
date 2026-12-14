@@ -50,6 +50,20 @@ ADS = (("SOUL STRIKE", (236, 188, 62), (30, 26, 46)), ("IARA", (110, 230, 255), 
        ("CACOS", (240, 240, 232), (120, 40, 60)), ("LAG LOBBY", (64, 200, 230), (20, 24, 34)),
        ("CLEPALOVERS", (255, 150, 220), (50, 20, 44)), ("SOUL STRIKE OPEN", (236, 188, 62), (24, 60, 44)))
 SEATS = ((46, 92, 160), (38, 78, 140))
+# o jeito da arquibancada em cada quadra (tenis_quadras.Quadra.crowd): a arte da torcida, o concreto
+# (fundo, degrau par, degrau ímpar, beirada), as cadeiras, a escadinha, a placa vista por trás e o
+# fundo das placas de propaganda
+LOOKS = {
+    "saibro": {"atlas": "torcida", "stand": ((36, 34, 46), (46, 44, 58), (42, 40, 54), (28, 26, 36)),
+               "seats": SEATS, "steps": ((70, 68, 80), (54, 52, 64)), "back": ((22, 20, 30), (50, 48, 60)),
+               "wall": (20, 22, 34)},
+    "grama": {"atlas": "torcida_grama", "stand": ((58, 62, 62), (72, 76, 76), (66, 70, 70), (42, 46, 46)),
+              "seats": ((44, 112, 70), (36, 98, 60)), "steps": ((104, 108, 106), (84, 88, 86)),
+              "back": ((30, 44, 36), (62, 74, 66)), "wall": (24, 64, 42)},
+    "soul": {"atlas": "torcida_soul", "stand": ((14, 10, 24), (24, 18, 40), (20, 15, 34), (9, 7, 16)),
+             "seats": ((70, 38, 120), (56, 30, 100)), "steps": ((46, 34, 70), (30, 24, 50)),
+             "back": ((10, 8, 18), (60, 40, 100)), "wall": (12, 10, 24)},
+}
 BALL = (214, 236, 70)
 BALL_SEAM = (150, 170, 40)
 
@@ -89,9 +103,12 @@ class _Row:
 
 
 class Torcida:
-    def __init__(self, assets, width, net_x, players, seed=0):
-        """`players`: [(lado, chave do personagem, nome)] de quem está jogando."""
+    def __init__(self, assets, width, net_x, players, seed=0, look="saibro"):
+        """`players`: [(lado, chave do personagem, nome)] de quem está jogando; `look`: o jeito da torcida
+        e da arquibancada (LOOKS: saibro, grama ou soul)."""
         self.assets = assets
+        self.look = LOOKS.get(look, LOOKS["saibro"])
+        self.atlas_name = self.look["atlas"] if self._info(self.look["atlas"]) is not None else "torcida"
         self.width, self.net_x = width, net_x
         self.look_x = float(net_x)
         self.react = [None, None]       # por metade (0 = esquerda, torce para o lado 0): [tipo, quadros]
@@ -103,7 +120,7 @@ class Torcida:
         self._built = False
         self._pets = {}
         rng = random.Random(seed)
-        info = self._info()
+        info = self._info(self.atlas_name)
         fans = info["fans"] if info else []
         by_team = {0: [], 1: [], None: []}
         for i, f in enumerate(fans):
@@ -145,8 +162,8 @@ class Torcida:
             row.mids = [(a + b) / 2 for a, b in zip(xs, xs[1:])]
 
     @staticmethod
-    def _info():
-        path = pecas.PECAS_DIR / "torcida.json"
+    def _info(name="torcida"):
+        path = pecas.PECAS_DIR / f"{name}.json"
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -237,8 +254,8 @@ class Torcida:
     # ── montagem (uma vez, no primeiro desenho) ──
     def _build(self):
         self._built = True
-        atlas = pecas.image("torcida")
-        info = self._info()
+        atlas = pecas.image(self.atlas_name)
+        info = self._info(self.atlas_name)
         self._top_bg = self._stand_bg(True)
         self._bottom_bg = self._stand_bg(False)
         self._wall = self._ads()
@@ -326,30 +343,32 @@ class Torcida:
     def _stand_bg(self, top):
         """O concreto, os degraus e as cadeiras (as vazias aparecem entre os torcedores)."""
         h = TOP_H if top else 1000 - BOTTOM_Y
+        look = self.look
+        bg, even, odd, edge = look["stand"]
         surf = pygame.Surface((self.width, h))
-        surf.fill((36, 34, 46))
+        surf.fill(bg)
         rows = self.top_rows if top else self.bottom_rows
         oy = 0 if top else BOTTOM_Y
         for i, row in enumerate(rows):
             base = row.base - oy
-            surf.fill((46, 44, 58) if i % 2 else (42, 40, 54), (0, base - 26, self.width, 22))
-            surf.fill((28, 26, 36), (0, base - 4, self.width, 4))
+            surf.fill(even if i % 2 else odd, (0, base - 26, self.width, 22))
+            surf.fill(edge, (0, base - 4, self.width, 4))
             x = 14 + (i % 2) * (SEAT // 2)
             aisles = TOP_AISLES if top else BOTTOM_AISLES
             while x < self.width - 10:
                 if all(abs(x - a) > 14 for a in aisles):
-                    c = SEATS[(x // SEAT) % 2]
+                    c = look["seats"][(x // SEAT) % 2]
                     surf.fill(c, (x - 8, base - 20, 16, 9) if top else (x - 8, base - 14, 16, 6))
                     surf.fill(tuple(max(0, v - 16) for v in c), (x - 8, base - 9, 16, 4))
                 x += SEAT
         for a in (TOP_AISLES if top else BOTTOM_AISLES):        # escadinhas
-            surf.fill((70, 68, 80), (a - 10, 0, 20, h))
+            surf.fill(look["steps"][0], (a - 10, 0, 20, h))
             for y in range(4, h, 8):
-                surf.fill((54, 52, 64), (a - 10, y, 20, 2))
+                surf.fill(look["steps"][1], (a - 10, y, 20, 2))
         if not top:
-            surf.fill((22, 20, 30), (0, 0, self.width, WALL_H))         # placa vista por trás
+            surf.fill(look["back"][0], (0, 0, self.width, WALL_H))      # placa vista por trás
             for x in range(20, self.width, 60):
-                surf.fill((50, 48, 60), (x, 2, 3, WALL_H - 2))
+                surf.fill(look["back"][1], (x, 2, 3, WALL_H - 2))
         if pygame.display.get_surface() is not None:
             surf = surf.convert()
         return surf
@@ -357,7 +376,7 @@ class Torcida:
     def _ads(self):
         """Placas de propaganda e a grade da arquibancada de cima."""
         surf = pygame.Surface((self.width, WALL_H + 3), pygame.SRCALPHA)
-        surf.fill((20, 22, 34), (0, 3, self.width, WALL_H))
+        surf.fill(self.look["wall"], (0, 3, self.width, WALL_H))
         for i, x in enumerate(range(30, self.width, 250)):
             text, fg, bg = ADS[i % len(ADS)]
             surf.fill(bg, (x, 4, 220, WALL_H - 2))
