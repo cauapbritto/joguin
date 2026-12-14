@@ -12,6 +12,12 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.65.1": [
+        {"title": "PLACAR NA CÂMERA LENTA", "scene": "modos", "tv": "tenis", "lines": [
+            "Na câmera lenta do tênis, as faixas de cinema escondiam a linha do P1 no placar. Agora o placar aparece inteiro.",
+            "A caixa da IARA com o FORA ou o DENTRO também fica por cima das faixas.",
+        ]},
+    ],
     "1.65.0": [
         {"title": "TÊNIS COM CARA DE TORNEIO", "scene": "modos", "tv": "tenis", "lines": [
             "Golpes de verdade para todo mundo: saque com troféu, direita, esquerda de duas mãos, voleio, smash e balão.",
