@@ -518,10 +518,10 @@ def tv_tenis(screen, ui, rect, t):
     y = a[1] - 30 + (land[1] - a[1] + 30) * f if u < 96 else land[1] - 30 * (u - 96) / 24
     z = 70 * math.sin(math.pi * f) if u < 96 else 22 * math.sin(math.pi * (u - 96) / 24)
     pygame.draw.ellipse(screen, (30, 20, 16), (x - 5, y - 2, 10, 4))
-    actor(screen, ui, "velocista", left[0] - 18, left[1] + 24, "direita",
-          "ataque" if leg == 0 and u < 12 else "parado", t // 6, k=2, slot=1)
-    actor(screen, ui, "geada", right[0] + 18, right[1] + 24, "esquerda",
-          "ataque" if leg == 1 and u < 12 else "parado", t // 6, k=2, slot=2)
+    swing = (lambda mine: ("golpe_dir", 1 if u < 5 else 2) if mine and u < 14 else
+             ("golpe_dir", 0) if not mine and u > 100 else ("parado", t // 6))
+    actor(screen, ui, "velocista", left[0] - 18, left[1] + 24, "direita", *swing(leg == 0), k=2, slot=1)
+    actor(screen, ui, "geada", right[0] + 18, right[1] + 24, "esquerda", *swing(leg == 1), k=2, slot=2)
     if "iara_nucleo" in ui.assets.sprites:
         iara = _big(ui.assets.sprites["iara_nucleo"].frame("frente", t // 8), 1)
         spot = iara.get_rect(center=(net, rect.y + 30 + round(3 * math.sin(t * 0.08))))
