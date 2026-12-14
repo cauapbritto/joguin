@@ -12,6 +12,19 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.67.0": [
+        {"title": "CONTROLE DO TÊNIS EM LOSANGO", "scene": "controle", "tv": "tenis", "lines": [
+            "No celular e no app, o tênis ganhou 4 botões grandes do mesmo tamanho, em losango, nas cores do controle.",
+            "GOLPE embaixo (verde), BALÃO à esquerda (azul), MERGULHO à direita (vermelho) e CURTA em cima (amarelo).",
+            "O GOLPE pulsa na hora de bater e vira SACAR na sua vez. Segurando, o anel enche: com a CHAPADA carregada ele diz SOLTE!",
+            "O MERGULHO fica cinza enquanto recarrega.",
+        ]},
+        {"title": "LOSANGO NO CONTROLE E NA TV", "scene": "controle", "tv": "tenis", "lines": [
+            "No controle, os botões da frente fazem o mesmo losango: A GOLPE, X BALÃO, B MERGULHO e Y CURTA. O SUPER foi para o RB.",
+            "Nos primeiros pontos, a TV mostra o losango de cada jogador com os botões do aparelho dele.",
+            "Vale para teclado, Xbox, PlayStation, Nintendo e celular.",
+        ]},
+    ],
     "1.66.0": [
         {"title": "ESTÁDIO VIVO NO TÊNIS", "scene": "modos", "tv": "tenis", "lines": [
             "Torcida nova, desenhada como os heróis, que vira a cabeça atrás da bola como no tênis de verdade.",

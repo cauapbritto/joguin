@@ -9,7 +9,7 @@ import math
 
 import pygame
 
-from . import theme
+from . import pad_art, theme
 
 # ângulo da raquete (graus: 0 = cabeça para cima, 90 = para a frente, 180 = para baixo, 270 = para trás)
 # em cada quadro das poses do tênis. Entre um quadro e outro a raquete gira pelo caminho mais curto,
@@ -264,3 +264,98 @@ def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, 
         ui.text(screen, sub, theme.S, (255, 240, 120), (center[0], center[1] + R + 16))
         ui.text(screen, "DENTRO" if inside else "FORA", theme.XL, (120, 255, 140) if inside else (255, 110, 100),
                 (center[0], center[1] + R + 50))
+
+
+# ── o losango dos golpes (legenda da TV) ──────
+# o mesmo losango do celular e dos botões da frente do controle (A, X, B e Y nas cores do Xbox)
+DIAMOND = (("dribble", "CURTA", (0, -1)), ("special", "BALÃO", (-1, 0)), ("dodge", "MERGULHO", (1, 0)),
+           ("attack", "GOLPE", (0, 1)))
+DIAMOND_COLORS = {"attack": pad_art.FACE_COLORS["a"], "special": pad_art.FACE_COLORS["x"],
+                  "dodge": pad_art.FACE_COLORS["b"], "dribble": pad_art.FACE_COLORS["y"]}
+DIAMOND_STEP = 19                   # do meio do losango ao meio de cada botão
+BALL_YELLOW = (214, 236, 70)
+DIAMOND_R = 10
+_LEGENDS = {}
+
+
+def draw_pad_legend(screen, ui, entries, topright):
+    """Legenda dos golpes nos primeiros pontos: um losango por jogador, com o botão de cada golpe no
+    aparelho dele. ``entries`` = [(título, rótulos, linha de baixo)], com os rótulos na ordem de DIAMOND:
+    (texto, símbolo do PlayStation ou None); texto vazio e sem símbolo = só a cor (o celular)."""
+    key = tuple(entries)
+    img = _LEGENDS.get(key)
+    if img is None:
+        if len(_LEGENDS) > 8:
+            _LEGENDS.clear()
+        img = _LEGENDS[key] = _pad_legend(ui, entries)
+    screen.blit(img, img.get_rect(topright=topright))
+
+
+def _cap_half(ui, label):
+    """Meia largura do botão desenhado: bolinha para 1 ou 2 letras, plaquinha para nomes de tecla."""
+    text, symbol = label
+    if symbol or ui.assets.text_width(text, theme.XS) <= DIAMOND_R * 2 - 6:
+        return DIAMOND_R
+    return (ui.assets.text_width(text, theme.XS) + 10) // 2
+
+
+def _side_step(half):
+    """Do meio do losango ao botão da esquerda ou da direita (a plaquinha larga vai mais para fora)."""
+    return max(DIAMOND_STEP, half + 4)
+
+
+def _pad_entry_size(ui, entry):
+    title, labels, foot = entry
+    halves = [_cap_half(ui, lb) for lb in labels]
+    name = ui.assets.text_width
+    left = name("BALÃO", theme.XS) + 5 + halves[1] + _side_step(halves[1])
+    right = _side_step(halves[2]) + halves[2] + 5 + name("MERGULHO", theme.XS)
+    width = max(left + right, name(title, theme.XS), name(foot, theme.XS))
+    return width, left + (width - left - right) // 2
+
+
+def _pad_legend(ui, entries):
+    pad, gap = 8, 14
+    sizes = [_pad_entry_size(ui, e) for e in entries]
+    tip = "SEGURE O GOLPE E SOLTE: CHAPADA"
+    inner = max(sum(w for w, _ in sizes) + gap * (len(sizes) - 1), ui.assets.text_width(tip, theme.XS))
+    surf = pygame.Surface((inner + pad * 2, 132), pygame.SRCALPHA)
+    surf.fill((12, 14, 22, 240))
+    x = pad + (inner - sum(w for w, _ in sizes) - gap * (len(sizes) - 1)) // 2
+    for (title, labels, foot), (w, mid) in zip(entries, sizes):
+        ui.text(surf, title, theme.XS, theme.BRASS, (x + w // 2, 11), shadow=False)
+        _diamond(surf, ui, (x + mid, 62), labels)
+        ui.text(surf, foot, theme.XS, theme.MUTED, (x + w // 2, 112), shadow=False)
+        x += w + gap
+    ui.text(surf, tip, theme.XS, BALL_YELLOW, (surf.get_width() // 2, surf.get_height() - 8), shadow=False)
+    return surf
+
+
+def _diamond(surf, ui, center, labels):
+    cx, cy = center
+    for (action, name, (dx, dy)), label in zip(DIAMOND, labels):
+        color = DIAMOND_COLORS[action]
+        bx, by = cx + dx * DIAMOND_STEP, cy + dy * DIAMOND_STEP
+        half = _cap_half(ui, label)
+        if dx:
+            bx = cx + dx * _side_step(half)
+        text, symbol = label
+        dark = tuple(c // 2 for c in color)
+        if half == DIAMOND_R:
+            pygame.draw.circle(surf, theme.SHADOW, (bx, by + 2), DIAMOND_R)
+            pygame.draw.circle(surf, dark, (bx, by), DIAMOND_R)
+            pygame.draw.circle(surf, color, (bx, by - 1), DIAMOND_R - 2)
+        else:
+            rect = pygame.Rect(bx - half, by - 8, half * 2, 16)
+            surf.fill(theme.SHADOW, rect.move(0, 2))
+            pygame.draw.rect(surf, dark, rect, border_radius=4)
+            pygame.draw.rect(surf, color, rect.inflate(-4, -4).move(0, -1), border_radius=3)
+        if symbol:
+            pad_art.draw_symbol(surf, "playstation", symbol, (bx, by - 1), size=4, color=theme.BONE)
+        elif text:
+            ui.text(surf, text, theme.XS, theme.BONE, (bx, by), shadow=True)
+        if dy:
+            ui.text(surf, name, theme.XS, color, (bx, by + dy * (DIAMOND_R + 9)), shadow=False)
+        else:
+            anchor = "midright" if dx < 0 else "midleft"
+            ui.text(surf, name, theme.XS, color, (bx + dx * (half + 5), by), anchor=anchor, shadow=False)

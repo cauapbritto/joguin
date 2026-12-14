@@ -3,6 +3,10 @@ package io.github.cauapbritto.soulstrike.controle.telas
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,6 +136,13 @@ fun botoesDoModo(perfil: String, heroi: Heroi?, mao: Mao?): List<DefBotao> {
             DefBotao("dodge", "n", "CORTE", R.drawable.i_corte),
             DefBotao("super", "nn", curto(heroi?.superBasquete, "SUPER"), R.drawable.i_habilidade, EstiloBotao.SUPER),
         )
+        // tênis: 4 botões iguais em losango, nas cores dos botões da frente do controle (A, X, B e Y)
+        "tenis" -> listOf(
+            DefBotao("attack", "ds", "GOLPE", R.drawable.i_raquete, EstiloBotao.VERDE),
+            DefBotao("special", "dw", "BALÃO", R.drawable.i_balao, EstiloBotao.AZUL),
+            DefBotao("dodge", "de", "MERGULHO", R.drawable.i_mergulho, EstiloBotao.VERMELHO),
+            DefBotao("dribble", "dn", "CURTA", R.drawable.i_curta, EstiloBotao.AMARELO),
+        )
         "luta" -> listOf(
             DefBotao("attack", "main", "SOCO", R.drawable.i_atacar, EstiloBotao.PRINCIPAL),
             DefBotao("special", "w", "CHUTE", R.drawable.i_corte),
@@ -165,6 +176,14 @@ private fun aneisDoModo(perfil: String, r: Rapido): Map<String, Anel> {
         "futebol", "basquete" -> {
             val cd = r.cooldown
             out["super"] = Anel((1f - cd).coerceIn(0f, 1f), Cores.Brass, apagado = cd > 0f, pronto = cd <= 0f)
+        }
+        "tenis" -> {
+            // carga da CHAPADA no GOLPE (laranja; carregada fica vermelha: é só soltar) e o MERGULHO recarregando
+            if (r.tenisCarga > 0f) {
+                val cheia = r.tenisCarga >= 1f
+                out["attack"] = Anel(min(1f, r.tenisCarga), if (cheia) Color(0xFFFF6A3C) else Color(0xFFFFB84A), pronto = cheia)
+            }
+            if (r.tenisMergulho > 0f) out["dodge"] = Anel((1f - r.tenisMergulho).coerceIn(0f, 1f), Cores.Bone, apagado = true)
         }
         "luta" -> {
             val en = r.energia.toFloat()
@@ -205,7 +224,7 @@ private fun contadorDoModo(perfil: String, r: Rapido): Contador? {
 }
 
 private fun dicaDoModo(perfil: String): String = when (perfil) {
-    "futebol", "basquete" -> "empurre até a borda para correr"
+    "futebol", "basquete", "tenis" -> "empurre até a borda para correr"
     "luta" -> "para trás defende, para baixo agacha"
     else -> "mova o analógico"
 }
@@ -563,7 +582,7 @@ fun TelaControle(st: Status, me: Me) {
     val defs = remember(perfil, heroi, mao) { botoesDoModo(perfil, heroi, mao) }
     val aneis = aneisDoModo(perfil, rapido)
     val contador = contadorDoModo(perfil, rapido)
-    val futebol = perfil == "futebol" || perfil == "basquete"
+    val futebol = perfil == "futebol" || perfil == "basquete" || perfil == "tenis"
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat()
@@ -639,12 +658,15 @@ fun TelaControle(st: Status, me: Me) {
                 },
             )
             for (b in posicoes) {
+                val golpe = perfil == "tenis" && b.def.acao == "attack"
                 BotaoDoPad(
                     b = b,
                     apertado = pad.apertados[b.def.acao] == true,
                     vaga = me.vaga,
                     anel = aneis[b.def.acao],
                     opacidade = hud.opacidade,
+                    rotulo = if (golpe) rotuloDoGolpe(rapido) else b.def.rotulo,
+                    pulsar = golpe && rapido.tenisAgora && rapido.tenisCarga <= 0f,
                     contorno = when {
                         !editando -> null
                         pad.selecionado == b.def.acao -> Cores.Brass
@@ -894,6 +916,22 @@ private fun DrawScope.tracejadoRedondo(cor: Color, c: Offset, r: Float, u: Float
     )
 }
 
+/** O nome do GOLPE do tênis: SOLTE! com a CHAPADA carregada, SACAR na vez de sacar. */
+private fun rotuloDoGolpe(r: Rapido): String = when {
+    r.tenisCarga >= 1f -> "SOLTE!"
+    r.tenisSaque -> "SACAR"
+    else -> "GOLPE"
+}
+
+/** A cor da plaquinha do nome nos botões do losango do tênis. */
+private fun corDaPlaca(estilo: EstiloBotao): Color? = when (estilo) {
+    EstiloBotao.VERDE -> Color(0xFF5AD27A)
+    EstiloBotao.AZUL -> Color(0xFF6E9CF0)
+    EstiloBotao.VERMELHO -> Color(0xFFE8645A)
+    EstiloBotao.AMARELO -> Color(0xFFF0C850)
+    else -> null
+}
+
 // ── um botão do arco ──────────────────────────
 
 @Composable
@@ -904,6 +942,8 @@ private fun BotaoDoPad(
     anel: Anel?,
     opacidade: Float,
     contorno: Color?,
+    rotulo: String = b.def.rotulo,
+    pulsar: Boolean = false,
 ) {
     val m = LocalMedidas.current
     val d = b.def
@@ -911,7 +951,13 @@ private fun BotaoDoPad(
     val remota = imagemDoJogo(d.desenhoDoJogo)
     val tam = b.tam
     val margem = m.px(MARGEM)
-    val larguraNome = m.px(d.rotulo.length * 8 + 12)
+    val larguraNome = m.px(rotulo.length * 8 + 12)
+    // o GOLPE do tênis pulsa na hora certa de bater
+    val brilho = if (d.estilo == EstiloBotao.VERDE) {
+        rememberInfiniteTransition(label = "golpe").animateFloat(
+            0.45f, 1f, infiniteRepeatable(tween(220), RepeatMode.Reverse), label = "brilho",
+        )
+    } else null
     val largura = max(tam + 2f * margem, larguraNome)
     val altura = tam + 2f * margem
     val cor = corVaga(vaga)
@@ -920,9 +966,15 @@ private fun BotaoDoPad(
         EstiloBotao.MARCAR -> Triple(Color(0xFF6A2A2A), Color(0xFF2A1414), 0.72f)
         EstiloBotao.HABILIDADE, EstiloBotao.SUPER -> Triple(Color(0xFF6A4A1A), Color(0xFF2A1D0A), 0.72f)
         EstiloBotao.NORMAL -> Triple(Color(0xFF3A3258), Color(0xFF1C1730), 0.7f)
+        EstiloBotao.VERDE -> Triple(Color(0xFF8EE39A), Color(0xFF1F5A2A), 0.8f)
+        EstiloBotao.AZUL -> Triple(Color(0xFFA3C0FF), Color(0xFF1E3570), 0.8f)
+        EstiloBotao.VERMELHO -> if (anel?.apagado == true) Triple(Color(0xFF8A7A78), Color(0xFF2E2624), 0.8f)
+                                else Triple(Color(0xFFFF9F95), Color(0xFF6A1D18), 0.8f)
+        EstiloBotao.AMARELO -> Triple(Color(0xFFFFE590), Color(0xFF6A5214), 0.8f)
     }
     val tamIcone = if (tam / m.k >= 96f) 48 else 32
-    val cinza = anel?.apagado == true && d.estilo == EstiloBotao.SUPER
+    val cinza = anel?.apagado == true && (d.estilo == EstiloBotao.SUPER || d.estilo == EstiloBotao.VERMELHO)
+    val placa = corDaPlaca(d.estilo)
     Box(
         Modifier
             .layout { med, _ ->
@@ -954,6 +1006,11 @@ private fun BotaoDoPad(
                     center = Offset(c.x - r + 0.35f * tam, c.y - r + 0.3f * tam), radius = tam * 0.955f,
                 )
                 onDrawBehind {
+                    if (pulsar && brilho != null) {
+                        val a = brilho.value
+                        drawCircle(Color(0xFF78FF8C).copy(alpha = 0.55f * a), r + 12f * u, c, style = Stroke(7f * u))
+                        drawCircle(Color(0xFFF4FFD8).copy(alpha = a), r + 9f * u, c, style = Stroke(3f * u))
+                    }
                     drawCircle(Color.Black.copy(alpha = 0.4f), r + 2f * u, c + Offset(0f, (if (apertado) 1f else 5f) * u))
                     drawCircle(Cores.Edge, r + 3f * u, c)
                     if (anel != null) {
@@ -991,14 +1048,14 @@ private fun BotaoDoPad(
                 .drawBehind {
                     val u = m.px(1)
                     drawRect(
-                        if (d.estilo == EstiloBotao.PRINCIPAL) cor else Cores.LineHi,
+                        placa ?: if (d.estilo == EstiloBotao.PRINCIPAL) cor else Cores.LineHi,
                         Offset(-u, -u), Size(size.width + 2f * u, size.height + 2f * u),
                     )
                     drawRect(Cores.Edge)
                 }
                 .padding(start = 4.u, end = 4.u, top = 2.u)
         ) {
-            Texto(d.rotulo, cor = if (apertado) Cores.Brass else Cores.Bone, linhas = 1, linha = 10)
+            Texto(rotulo, cor = if (apertado) Cores.Brass else Cores.Bone, linhas = 1, linha = 10)
         }
     }
 }

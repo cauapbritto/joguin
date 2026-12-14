@@ -526,10 +526,10 @@ class MenuTest(unittest.TestCase):
         p1.t_winners, p1.t_aces, p1.t_errors = 3, 1, 2
         lines = dict(resumo._lines(p1, "tenis", False))
         self.assertEqual(lines, {"WINNERS": "3", "ACES": "1", "ERROS": "2"})
-        js = (ROOT / "web" / "static" / "controller.js").read_text(encoding="utf-8")
-        self.assertIn("tennisPad", js)
-        for name in ('"GOLPE"', '"BALÃO"', '"CURTA"', '"MERGULHO"'):
-            self.assertIn(name, js)
+        html = (ROOT / "web" / "templates" / "controller.html").read_text(encoding="utf-8")
+        self.assertIn("tennis-only", html)
+        for name in ("GOLPE", "BALÃO", "CURTA", "MERGULHO"):
+            self.assertIn(f">{name}<", html)
 
     def test_desenha_sem_erro(self):
         import pygame
@@ -908,3 +908,150 @@ class EstadioTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LosangoTest(unittest.TestCase):
+    """v1.67: o controle do tênis em losango (celular, app, controle físico e a legenda da TV)."""
+
+    def tearDown(self):
+        from soulstrike.gamepads import Gamepads
+        from soulstrike.net.remote import hub
+        g = game()
+        g.gamepads = Gamepads(enabled=False)
+        for inp in g.inputs.values():
+            inp.set_layout("battle")
+        hub.hud = "battle"
+
+    def test_quem_joga_usa_o_perfil_do_tenis(self):
+        from soulstrike.controls import build_keymap
+        g = game()
+        match, *_ = partida()
+        self.assertEqual(g.inputs[1].layout, "tennis")
+        self.assertEqual(build_keymap(1, "tennis"), build_keymap(1, "soccer"))   # teclas do futebol
+        self.assertEqual(build_keymap(2, "tennis"), build_keymap(2, "soccer"))
+
+    def test_no_controle_o_y_vira_curta_e_o_rb_vira_super(self):
+        from test_controle_usb import controles
+        pads, (r,) = controles()
+        r.buttons = {"y"}
+        held, pressed, _ = pads.poll({1: "tennis"})
+        self.assertIn("p1_dribble", pressed)
+        self.assertNotIn("p1_super", pressed)
+        r.buttons = set()
+        pads.poll({1: "tennis"})
+        r.buttons = {"rb"}
+        held, pressed, _ = pads.poll({1: "tennis"})
+        self.assertIn("p1_super", pressed)
+        self.assertNotIn("p1_dribble", pressed)
+        r.buttons = set()
+        pads.poll({1: "soccer"})
+        r.buttons = {"y"}
+        held, pressed, _ = pads.poll({1: "soccer"})                         # no futebol nada muda
+        self.assertIn("p1_super", pressed)
+        for button, action in (("a", "attack"), ("x", "special"), ("b", "dodge"), ("rt", "sprint")):
+            self.assertEqual(T.pad_profiles.mapping("Xbox", "tenis")[button], action)
+
+    def test_celular_recebe_carga_mergulho_e_vez_de_sacar(self):
+        from soulstrike.net import rapido
+        from soulstrike.net.remote import hub
+        hub.publish_slot(1, tennis=None)
+        match, p1, p2, inp = partida()
+        hub.hud = "tennis"                                                  # a tela da partida faz isso
+        self.assertTrue(ate(match, lambda: hub.status(1)["me"]["tennis"] is not None, [inp], 300))
+        me = hub.status(1)["me"]
+        self.assertEqual(me["tennis"], {"charge": 0.0, "dive": 0.0, "now": False, "serve": True})
+        self.assertIn("tennis", rapido.FAST_ME)                             # vai no pulso do app
+        hub.hud = "soccer"
+        self.assertIsNone(hub.status(1)["me"]["tennis"])                     # fora do tênis não manda
+        hub.hud = "tennis"
+        random.seed(3)
+        bola_vindo(match)
+        self.assertFalse(match.pad_state(p1)["serve"])
+        p1.t_hold, p1.t_hold_ok = 6, True
+        self.assertEqual(match.pad_state(p1)["charge"], 0.5)                 # segurando, a carga enche
+        p1.t_hold_ok, p1.t_charging = False, True
+        self.assertEqual(match.pad_state(p1)["charge"], 1.0)                 # carregada: é só soltar
+        p1.t_charging = False
+        self.assertTrue(match.dive(p1))
+        self.assertEqual(match.pad_state(p1)["dive"], 1.0)
+        self.assertTrue(ate(match, lambda: match.pad_state(p1)["dive"] == 0, [inp], 200))
+
+    def test_vibra_quando_a_chapada_carrega(self):
+        from unittest import mock
+        random.seed(3)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        perfeito = match.ideal[2] - T.SWING_LEAD
+        self.assertTrue(ate(match, lambda: match.frame >= perfeito - 30, [inp], 400))
+        with mock.patch.object(T.rumble, "buzz") as buzz:
+            inp.hold("attack")
+            self.assertTrue(ate(match, lambda: p1.t_charging, [inp], 30))
+        buzz.assert_any_call(1, T.rumble.TICK)
+
+    def test_golpe_pulsa_na_hora_certa(self):
+        random.seed(3)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        ideal = match.ideal
+        perfeito = ideal[2] - T.SWING_LEAD
+        window = match.assist_of(p1).window
+        self.assertFalse(match.swing_now(p1))                               # a bola acabou de sair
+        self.assertTrue(ate(match, lambda: match.frame >= perfeito, [inp], 400))
+        self.assertTrue(match.swing_now(p1))                                 # o ímã levou o P1 até a bola
+        self.assertFalse(match.swing_now(p2))                                # a bola não vai para o P2
+        run(match, window + 1, [inp])
+        self.assertFalse(match.swing_now(p1))                                # passou da hora
+        # no saque: perto do alto do lançamento
+        match2, q1, *_ = partida()
+        inp2 = match2.controllers[q1]
+        self.assertFalse(match2.swing_now(q1))
+        inp2.tap("attack")
+        run(match2, 1, [inp2])
+        self.assertEqual(match2.state, "lance")
+        self.assertTrue(ate(match2, lambda: match2.swing_now(q1), [inp2], 60))
+
+    def test_legenda_com_o_aparelho_de_cada_um(self):
+        from soulstrike.net.remote import hub
+        from unittest import mock
+        match, *_ = partida()
+
+        class PadFalso:
+            def __init__(self, name):
+                self.name = name
+        teclado = match.legend_entry(1)
+        self.assertEqual(teclado[0], "P1 · TECLADO")
+        self.assertEqual([t for t, _ in teclado[1]], ["E", "F", "ESPAÇO", "G"])   # CURTA, BALÃO, MERGULHO, GOLPE
+        self.assertEqual(teclado[2], "CORRER: SHIFT")
+        with mock.patch.object(match.game.gamepads, "pad_of", lambda slot: PadFalso("Xbox Wireless Controller")):
+            xbox = match.legend_entry(1)
+        self.assertEqual(xbox[0], "P1 · XBOX")
+        self.assertEqual([t for t, _ in xbox[1]], ["Y", "X", "B", "A"])
+        self.assertEqual(xbox[2], "CORRER: RT")
+        with mock.patch.object(match.game.gamepads, "pad_of", lambda slot: PadFalso("PS5 Controller")):
+            ps = match.legend_entry(1)
+        self.assertEqual([sym for _, sym in ps[1]], ["y", "x", "b", "a"])     # símbolos desenhados
+        with mock.patch.object(hub, "connected_slots", lambda: {1}):
+            cel = match.legend_entry(1)
+        self.assertEqual(cel[0], "P1 · CELULAR")
+        self.assertIsNone(match.legend_entry(3))                             # vaga 3 sem aparelho
+
+    def test_legenda_desenha_em_losango(self):
+        import pygame
+        g = game()
+        match, *_ = partida()
+        screen = pygame.Surface((960, 540))
+        match._draw_legend(screen, g.ui)
+        entries = [match.legend_entry(1), ("P2 · PLAYSTATION", (("", "y"), ("", "x"), ("", "b"), ("", "a")), "CORRER: R2")]
+        T.arte.draw_pad_legend(screen, g.ui, entries, (948, 12))
+        self.assertNotEqual(screen.get_at((900, 60))[:3], (0, 0, 0))
+
+    def test_icones_do_losango(self):
+        from PIL import Image
+        for name in ("raquete", "balao", "curta", "mergulho"):
+            for folder in (ROOT / "web" / "static" / "ic", ROOT / "android" / "app" / "src" / "main" / "res" / "drawable-nodpi"):
+                with Image.open(folder / f"i_{name}.png") as im:
+                    self.assertEqual(im.size, (16, 16))
+        kt = (ROOT / "android" / "app" / "src" / "main" / "java" / "io" / "github" / "cauapbritto" / "soulstrike" /
+              "controle" / "telas" / "Controle.kt").read_text(encoding="utf-8")
+        for name in ("i_raquete", "i_balao", "i_curta", "i_mergulho"):
+            self.assertIn(f"R.drawable.{name}", kt)

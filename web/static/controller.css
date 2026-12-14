@@ -528,6 +528,37 @@ body.locked .opt { opacity: .55; }
 .pb-super.cooling .pbi { filter: grayscale(1) brightness(.6); }
 .pb-super.ready::before { box-shadow: 0 0 0 3px rgba(255, 215, 90, .35); }
 
+/* TÊNIS: o losango nas cores dos botões da frente do controle. O GOLPE pulsa na hora certa de bater,
+   o anel dele enche segurando (a CHAPADA carregada fica laranja: é só soltar) e o MERGULHO fica
+   cinza com o anel enchendo enquanto recarrega. */
+.pb-golpe { background: radial-gradient(circle at 35% 30%, #8ee39a, #2f8a3e 55%, #164a21 85%); }
+.pb-balao { background: radial-gradient(circle at 35% 30%, #a3c0ff, #3d6fd6 55%, #1a3270 85%); }
+.pb-mergulho { background: radial-gradient(circle at 35% 30%, #ff9f95, #cf4a3e 55%, #6a1a14 85%); }
+.pb-curta { background: radial-gradient(circle at 35% 30%, #ffe590, #d6a52c 55%, #6a4e10 85%); }
+.pb-golpe .pbl { box-shadow: 0 0 0 1px #5ad27a; }
+.pb-balao .pbl { box-shadow: 0 0 0 1px #6e9cf0; }
+.pb-mergulho .pbl { box-shadow: 0 0 0 1px #e8645a; }
+.pb-curta .pbl { box-shadow: 0 0 0 1px #f0c850; }
+.pb-golpe.charging::before, .pb-mergulho.cooling::before {
+  content: ""; position: absolute; inset: -8px; border-radius: 50%;
+  background: conic-gradient(var(--ring, var(--brass)) calc(var(--p, 1) * 1turn), var(--line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+}
+.pb-golpe.charging { --ring: #ffb84a; }
+.pb-golpe.charged { --ring: #ff6a3c; }
+.pb-golpe.charged::before { animation: tn-charged .16s steps(2) infinite; }
+.pb-golpe.charged .pbl { color: #ffb84a; }
+.pb-mergulho.cooling { filter: saturate(.25) brightness(.75); }
+.pb-mergulho.cooling::before { --ring: var(--bone); }
+.pb-golpe.now::after {
+  content: ""; position: absolute; inset: -12px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 4px #f4ffd8, 0 0 16px 6px rgba(120, 255, 140, .75);
+  animation: tn-now .22s ease-in-out infinite alternate;
+}
+@keyframes tn-now { from { transform: scale(.94); opacity: .5; } to { transform: scale(1.04); opacity: 1; } }
+@keyframes tn-charged { to { opacity: .35; } }
+
 /* munição: anel em volta do ATACAR (verde = pente, dourado = recarregando) e o contador em cima */
 .pb-main.has-ammo::before {
   content: ""; position: absolute; inset: -8px; border-radius: 50%;

@@ -89,7 +89,7 @@ def make_human(game, match, slot):
     if fighter is None or setup is None or not setup.cpu:
         return False
     inp = game.inputs[slot]
-    inp.set_layout("soccer" if _ball_match(match) else "battle")
+    inp.set_layout(getattr(match, "INPUT_LAYOUT", None) or ("soccer" if _ball_match(match) else "battle"))
     match.controllers[fighter] = inp
     fighter.is_cpu = False
     setup.cpu = False

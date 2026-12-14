@@ -31,10 +31,11 @@ from dataclasses import dataclass
 
 import pygame
 
-from . import config, rumble, settings, theme
+from . import config, pad_profiles, rumble, settings, theme
 from . import tenis_arte as arte
 from . import tenis_estadio as estadio
 from .ai import BALL_DIFFICULTIES
+from .controls import key_label
 from .entities import Entity, Particle
 from .fighter import FEET
 from .matches import Match, Result, _separate
@@ -176,6 +177,7 @@ LOB_FRAMES = 104                # o balão fica tanto tempo no ar (alto: uns 270
 DROP_FRAMES = 62                # a curtinha
 DROP_SPIN = (0.34, 0.45)        # efeito da curtinha: o quique guarda pouco da altura e da velocidade
 NEAR_LINE = 40                  # bola fora por até isso da linha (sem o olho): a torcida faz "uuh"
+NOW_SLACK = 30                  # o GOLPE do celular pulsa com o tenista até tanto além do alcance
 # o estádio (tenis_estadio): gandulas (o da rede agachado, os 4 do fundo de pé), juízes de linha e fotógrafos
 KID_POSTS = ((850, 870, True), (130, 190, False), (1670, 190, False), (130, 830, False), (1670, 830, False))
 KID_BOUNDS = (40, 120, 1760, 880)
@@ -423,6 +425,7 @@ class RacketLayer(Entity):
 class TennisMatch(Match):
     music = "futebol"
     min_zoom = 0.55
+    INPUT_LAYOUT = "tennis"             # teclas do futebol; no controle, Y = CURTA e RB = SUPER
 
     def __init__(self, game, session):
         super().__init__(game, session, MAP_KEY)
@@ -467,7 +470,7 @@ class TennisMatch(Match):
                 self.controllers[f] = TennisAI(session.difficulty)
                 f.speed *= BALL_DIFFICULTIES[session.difficulty]["speed"]
             else:
-                game.inputs[setup.slot].set_layout("soccer")      # mesmas teclas do futebol
+                game.inputs[setup.slot].set_layout(self.INPUT_LAYOUT)
                 self.controllers[f] = game.inputs[setup.slot]
             self.rackets.append(RacketLayer(f))
         self.ball = TennisBall(TCourt.NET_X, TCourt.MID_Y)
@@ -650,6 +653,8 @@ class TennisMatch(Match):
         if f.t_hold >= HOLD_CHAPADA:
             f.t_charging = True                 # a raquetada armada espera o soltar
             f.t_armed = 0
+            if not f.is_cpu and f.slot:
+                rumble.buzz(f.slot, rumble.TICK)    # tremidinha: a CHAPADA está carregada, é só soltar
 
     def dive(self, f, stick=(0.0, 0.0)):
         """MERGULHO: voa na direção do analógico (sem mexer, para a bola) e alcança mais longe; depois
@@ -1127,11 +1132,44 @@ class TennisMatch(Match):
         self._publish()
 
     def _publish(self):
-        if self.frame % 6:
+        """O que o celular mostra: fôlego (a cada 6 quadros) e o losango do tênis (a cada 3)."""
+        if self.frame % 3:
             return
         for f in self.fighters:
             if not f.is_cpu and f.slot:
-                hub.publish_slot(f.slot, stamina=f.stamina, tired=f.exhausted)
+                if self.frame % 6 == 0:
+                    hub.publish_slot(f.slot, stamina=f.stamina, tired=f.exhausted)
+                hub.publish_slot(f.slot, tennis=self.pad_state(f))
+
+    def pad_state(self, f):
+        """O losango do celular: carga da CHAPADA (0 a 1; 1 = carregada, é só soltar), MERGULHO
+        recarregando (1 = acabou de mergulhar, 0 = pronto), GOLPE na hora certa e vez de sacar."""
+        if f.t_charging:
+            charge = 1.0
+        elif f.t_hold_ok and f.t_hold > 1:
+            charge = round(min(0.95, f.t_hold / HOLD_CHAPADA), 2)
+        else:
+            charge = 0.0
+        return {"charge": charge, "dive": round(f.t_dive_cd / (DIVE_COOLDOWN + DIVE_FRAMES + DIVE_DOWN), 2),
+                "now": self.swing_now(f), "serve": self.state in ("saque", "lance") and f is self.server}
+
+    def swing_now(self, f):
+        """Apertar o GOLPE agora sai no tempo bom? (o GOLPE do celular pulsa). No saque, perto do alto
+        do lançamento; no rali, com a bola vindo e `f` perto do ponto de rebater."""
+        if self.state == "lance":
+            return f is self.server and abs(self.frame - self.toss_apex()) <= self.assist_of(f).serve_window
+        if self.state != "rali" or self.dead or self.target != f.side:
+            return False
+        if f.t_armed > 0 or f.t_recover > 0 or f.t_charging or f.t_dive or f.t_down:
+            return False
+        v = self.volley_point(f)
+        point = v if v is not None else self.ideal
+        if point is None:
+            return False
+        x, y, sweet = point[0], point[1], point[2]
+        if math.hypot(x - f.x, y - (f.y + 4)) > self.reach_of(f) + NOW_SLACK:
+            return False
+        return abs(self.frame - (sweet - SWING_LEAD)) <= self.assist_of(f).window
 
     def _dive_step(self, f):
         """Mergulho no ar (freando) e depois no chão, sem andar."""
@@ -1628,19 +1666,37 @@ class TennisMatch(Match):
         super()._draw_hud_layer(screen, ui)
 
     def _draw_legend(self, screen, ui):
-        """Os golpes, nos primeiros pontos (os botões são os do futebol)."""
-        rows = (("GOLPE", "CHUTAR · segure e solte: CHAPADA"), ("BALÃO", "PASSE"), ("CURTA", "COLADO"),
-                ("MERGULHO", "CORTE"), ("CORRER", "CORRER"))
-        box = pygame.Rect(config.SCREEN_W - 12 - 300, 12, 300, 16 * len(rows) + 26)
-        veil = pygame.Surface(box.size, pygame.SRCALPHA)
-        veil.fill((12, 14, 22, 200))
-        screen.blit(veil, box)
-        ui.text(screen, "GOLPES (BOTÕES DO FUTEBOL)", theme.XS, theme.BRASS, (box.x + 8, box.y + 11), anchor="midleft",
-                shadow=False)
-        for i, (name, button) in enumerate(rows):
-            y = box.y + 28 + i * 16
-            ui.text(screen, name, theme.XS, BALL_COLOR, (box.x + 8, y), anchor="midleft", shadow=False)
-            ui.text(screen, button, theme.XS, theme.BONE, (box.x + 96, y), anchor="midleft", shadow=False)
+        """Os golpes em losango nos primeiros pontos, com os botões do aparelho de cada jogador."""
+        entries = [e for f in sorted(self.fighters, key=lambda o: o.side)
+                   if not f.is_cpu and f.slot and (e := self.legend_entry(f.slot)) is not None]
+        if entries:
+            arte.draw_pad_legend(screen, ui, entries, (config.SCREEN_W - 12, 12))
+
+    def legend_entry(self, slot):
+        """(título, rótulos na ordem do losango, linha de baixo) do aparelho desta vaga."""
+        tag = f"P{slot}"
+        if slot in hub.connected_slots():
+            return (f"{tag} · CELULAR", (("", None),) * 4, "NA BORDA: CORRE")
+        pads = getattr(self.game, "gamepads", None)
+        pad = pads.pad_of(slot) if pads is not None else None
+        if pad is not None:
+            fam = pad_profiles.family(pad.name)
+
+            def label(action):
+                found = pad_profiles.buttons_with(pad.name, "tenis", action)
+                if not found:
+                    return ("-", None)
+                if fam == "playstation" and found[0] in ("a", "b", "x", "y"):
+                    return ("", found[0])
+                return (pad_profiles.label(pad.name, found[0]), None)
+            run = pad_profiles.buttons_with(pad.name, "tenis", "sprint")
+            return (f"{tag} · {pad_profiles.FAMILY_NAMES[fam]}", tuple(label(a) for a, _, _ in arte.DIAMOND),
+                    "CORRER: " + (pad_profiles.text_label(pad.name, run[0]) if run else "-"))
+        if slot > 2:
+            return None
+        rows = {"attack": "attack", "special": "special", "dodge": "soccer_dodge", "dribble": "dribble"}
+        return (f"{tag} · TECLADO", tuple((key_label(slot, rows[a]), None) for a, _, _ in arte.DIAMOND),
+                "CORRER: " + key_label(slot, "sprint"))
 
     def _draw_meter(self, screen, ui, f, live):
         cam = self.camera

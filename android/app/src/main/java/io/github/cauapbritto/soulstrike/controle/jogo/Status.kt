@@ -48,11 +48,20 @@ data class Rapido(
     val almas: Int? = null,
     val vibra: Int = -1,
     val vibraPadrao: String = "",
+    /** Tênis: carga da CHAPADA (0 a 1; 1 = carregada, é só soltar). */
+    val tenisCarga: Float = 0f,
+    /** Tênis: o MERGULHO recarregando (1 = acabou de mergulhar, 0 = pronto). */
+    val tenisMergulho: Float = 0f,
+    /** Tênis: apertar o GOLPE agora sai no tempo bom (o botão pulsa). */
+    val tenisAgora: Boolean = false,
+    /** Tênis: é a sua vez de sacar (o GOLPE vira SACAR). */
+    val tenisSaque: Boolean = false,
 ) {
     companion object {
         fun de(me: JSONObject?): Rapido {
             if (me == null) return Rapido()
             val buzz = me.optJSONArray("buzz")
+            val tenis = me.optJSONObject("tennis")
             return Rapido(
                 cooldown = me.optDouble("cooldown", 0.0).toFloat(),
                 stamina = me.optDouble("stamina", 1.0).toFloat(),
@@ -66,6 +75,10 @@ data class Rapido(
                 almas = me.inteiroOuNulo("souls"),
                 vibra = buzz?.optInt(0, -1) ?: -1,
                 vibraPadrao = buzz?.optString(1, "") ?: "",
+                tenisCarga = tenis?.optDouble("charge", 0.0)?.toFloat() ?: 0f,
+                tenisMergulho = tenis?.optDouble("dive", 0.0)?.toFloat() ?: 0f,
+                tenisAgora = tenis?.optBoolean("now") ?: false,
+                tenisSaque = tenis?.optBoolean("serve") ?: false,
             )
         }
     }
