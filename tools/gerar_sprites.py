@@ -222,6 +222,33 @@ def uni(p, color, tone="main"):
     return p.kit[tone] if p.kit else color
 
 
+# ── poses do tênis (só de lado: a quadra é vista de cima e o jogador bate de frente para a rede) ──
+# Parâmetros do corpo de cada quadro. near_up novos: 3 = mão baixa atrás do corpo (preparação),
+# 4 = mão alta do outro lado (terminação); far_up novo: 3 = mão de trás junto da da frente (esquerda de
+# duas mãos). De frente e de costas o braço levantado vira raise (o jogo vira o boneco de lado no golpe).
+TENNIS_POSES = {
+    "saque": ({"bob": 1, "lean": -1, "near_up": -1, "far_up": 1, "stride": 1},      # troféu: joga a bola
+              {"lift_a": 2, "lift_b": 2, "lean": 1, "near_up": 1},                  # bate lá no alto
+              {"lean": 2, "stride": -2, "reach": 3, "far_swing": -2, "bob": 1}),    # termina
+    "golpe_dir": ({"lean": -1, "stride": 2, "near_up": 3, "far_swing": 2},          # raquete atrás
+                  {"lean": 1, "reach": 3, "far_swing": -1},                         # contato
+                  {"lean": 2, "stride": -2, "near_up": 4, "far_swing": -2}),        # termina alto
+    "golpe_esq": ({"lean": -2, "stride": 2, "near_up": 3, "far_up": 3},
+                  {"reach": 2, "far_up": 3},
+                  {"lean": 1, "stride": -2, "near_up": 2, "far_up": 2}),
+    "voleio": ({"bob": 1, "stride": 3, "near_up": 2, "reach": 1},
+               {"bob": 1, "stride": 3, "lean": 2, "reach": 3}),
+    "smash": ({"lift_a": 3, "lift_b": 3, "near_up": -1, "far_up": 1, "lean": -1},
+              {"lift_a": 3, "lift_b": 3, "near_up": 1, "lean": 1},
+              {"bob": 1, "lean": 2, "reach": 3, "stride": -2}),
+    "balao": ({"bob": 1, "stride": 2, "near_up": 3, "lean": -1},
+              {"lift_a": 1, "lift_b": 1, "near_up": 2, "reach": 2, "lean": -1}),
+    "vibra": ({"bob": 1, "near_up": 2, "far_swing": -2, "lean": 1},                 # punho cerrado
+              {"lift_a": 1, "lift_b": 1, "near_up": 1, "far_swing": -2}),
+    "lamenta": ({"bob": 1, "near_up": -1, "far_up": -1, "lean": -1},),               # mãos na cabeça
+}
+
+
 class Pose:
     """Posição das partes do corpo numa direção, num tipo de pose e num quadro."""
 
@@ -306,6 +333,15 @@ class Pose:
         elif kind == "carrinho":                 # deslizando (o jogo deita o quadro)
             stride, lift_b, bob, lean = -4, 3, 1, -2
             dash = True
+        elif kind in TENNIS_POSES:
+            v = TENNIS_POSES[kind][frame]
+            bob, lean, reach, stride = v.get("bob", 0), v.get("lean", 0), v.get("reach", 0), v.get("stride", 0)
+            lift_a = lift_b = v.get("lift_a", 0)
+            lift_b = v.get("lift_b", lift_b)
+            near_up, far_up = v.get("near_up", 0), v.get("far_up", 0)
+            if direction in ("frente", "costas"):    # de frente/costas: braço do alto vira braço levantado
+                raise_b = 1 if near_up in (1, 2, -1) else 0
+                raise_a = 1 if far_up in (1, 2, -1) else 0
         elif kind == "comemora":                 # braços para cima, pulinho
             raise_a = raise_b = 1
             near_up = far_up = 1
@@ -326,6 +362,8 @@ class Pose:
         self.far_swing = -stride if kind in ("andar", "esquiva") else 0
         if dash:
             self.far_swing = -2
+        if kind in TENNIS_POSES:
+            self.far_swing = TENNIS_POSES[kind][frame].get("far_swing", 0)
         self.head_dx = lean if self.side else 0
         self.torso_dx = int(lean / 2) if self.side else 0
         b = bob
@@ -475,8 +513,10 @@ def near_arm(c, p, sleeve, hand, thick=2, cuff=None):
     sx = x + w // 2 - 1
     if p.near_up:
         # braço levantado: acima da cabeça (1), para cima e à frente (2) ou atrás da cabeça (-1)
-        hx, hy = {1: (x + w + 2, y - 10), 2: (x + w + 4 + max(0, p.reach - 1), y - 5), -1: (x - 4, y - 6)}[p.near_up]
-        ex, ey = (sx + hx) // 2 + (1 if p.near_up == 2 else 0), (y + hy) // 2
+        # 3 = mão baixa atrás do corpo, 4 = mão alta do outro lado (tênis: preparação e terminação)
+        hx, hy = {1: (x + w + 2, y - 10), 2: (x + w + 4 + max(0, p.reach - 1), y - 5), -1: (x - 4, y - 6),
+                  3: (x - 4, y + 4), 4: (x - 2, y - 7)}[p.near_up]
+        ex, ey = (sx + hx) // 2 + (1 if p.near_up == 2 else 0), (y + hy) // 2 + (1 if p.near_up in (3, 4) else 0)
         c.line(sx, y + 1, ex, ey, sleeve, thick)
         c.line(ex, ey, hx, hy, sleeve, 2)
         c.rect(sx, y + 1, 1, 2, shade(sleeve, 24))
@@ -507,6 +547,11 @@ def far_arm(c, p, sleeve, hand, thick=2):
         return
     x, y, w, h = p.torso
     sx = x + w // 2 - 1
+    if p.far_up == 3:                            # junto da mão da frente (esquerda de duas mãos)
+        hx, hy = (x - 3, y + 4) if p.near_up == 3 else (x + w + 1, y + 4)
+        c.line(sx, y + 1, hx, hy, shade(sleeve, -40), thick)
+        c.rect(hx, hy, 2, 2, shade(hand, -40))
+        return
     if p.far_up:
         hx, hy = {1: (x - 2, y - 9), 2: (x + w + 2, y - 7), -1: (x - 5, y - 5)}[p.far_up]
         c.line(sx, y + 1, hx, hy + 2, shade(sleeve, -40), thick)

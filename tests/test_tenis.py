@@ -546,5 +546,173 @@ class MenuTest(unittest.TestCase):
         match.draw(screen, g.ui)                          # com a IARA e a faixa
 
 
+
+class ArteTest(unittest.TestCase):
+    """Gráficos: poses do tênis, raquete, marca do quique, olho da IARA e câmera lenta."""
+
+    def test_herois_tem_as_poses_do_tenis(self):
+        from soulstrike.assets import SPORT_POSES
+        for pose in (("saque", 3), ("golpe_dir", 3), ("golpe_esq", 3), ("voleio", 2), ("smash", 3),
+                     ("balao", 2), ("vibra", 2), ("lamenta", 1)):
+            self.assertIn(pose, SPORT_POSES)
+        s = game().assets.kit_sprites("velocista", 0)
+        rest = s.hand("direita", "parado", 0)
+        self.assertLess(s.hand("direita", "smash", 1)[1], rest[1] - 10)      # smash: mão lá no alto
+        self.assertLess(s.hand("direita", "golpe_dir", 0)[0], 0)              # preparação: mão atrás
+        self.assertGreater(s.hand("direita", "golpe_dir", 1)[0], rest[0])     # contato: mão à frente
+
+    def test_prepara_bate_e_termina_de_lado(self):
+        random.seed(5)
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        ideal = match.ideal
+        self.assertTrue(ate(match, lambda: match.frame >= ideal[2] - T.SWING_LEAD - 1, [inp], 400))
+        inp.tap("attack")
+        run(match, 1, [inp])
+        kind, i = p1._pose()
+        self.assertIn(kind, ("golpe_dir", "golpe_esq"))
+        self.assertEqual(i, 0)                                  # armado: preparação
+        self.assertTrue(ate(match, lambda: match.hitter == 0, [inp], 60))
+        self.assertTrue(ate(match, lambda: p1._pose() == (kind, 1), [inp], 3))     # contato
+        self.assertTrue(ate(match, lambda: p1._pose() == (kind, 2), [inp], 12))    # terminação
+        self.assertEqual(p1.facing, (1.0, 0.0))                 # golpeando de lado, para a rede
+        self.assertEqual(p1._direction(), "direita")
+
+    def test_saque_com_trofeu(self):
+        match, p1, p2, inp = partida()
+        inp.tap("attack")
+        run(match, 2, [inp])
+        self.assertEqual(match.state, "lance")
+        self.assertEqual(p1._pose(), ("saque", 0))
+
+    def test_fim_do_ponto_vibra_e_lamenta(self):
+        match, p1, p2, inp = partida()
+        match._point(0, "PONTO!")
+        run(match, 1, [inp])
+        self.assertEqual(p1._pose()[0], "vibra")
+        self.assertEqual(p2._pose(), ("lamenta", 0))
+        self.assertGreater(match.cheer, 0)                      # a torcida pula
+
+    def test_raquete_gira_pelo_caminho_do_golpe(self):
+        match, p1, *_ = partida()
+        p1.t_anim, p1.t_swing_anim, p1.t_rang = "golpe_dir", T.SWING_ANIM, 250.0
+        p1.sport_pose = match._pose_of(p1)
+        self.assertEqual(p1.sport_pose, ("golpe_dir", 1))
+        match._turn_racket(p1)
+        self.assertTrue(80 < p1.t_rang < 180)                   # já passou por baixo (180), não por cima
+        self.assertEqual(p1.t_rtrail, [250.0])                  # e deixa rastro
+        for _ in range(10):
+            match._turn_racket(p1)
+        self.assertAlmostEqual(p1.t_rang, 80, delta=1)
+
+    def test_marca_que_encosta_na_linha_vale(self):
+        C = T.TCourt
+        self.assertTrue(C.in_singles(1, C.RIGHT + T.SLACK_X - 1, C.MID_Y))
+        self.assertFalse(C.in_singles(1, C.RIGHT + T.SLACK_X + 1, C.MID_Y))
+        self.assertTrue(C.in_singles(0, 500, C.MID_Y - C.HALF - T.SLACK_Y + 1))
+        self.assertFalse(C.in_singles(0, 500, C.MID_Y - C.HALF - T.SLACK_Y - 1))
+
+    def test_quique_deixa_marca_que_some(self):
+        match, p1, p2, inp = partida()
+        bola_vindo(match)
+        self.assertTrue(ate(match, lambda: bool(match.marks), [inp], 300))
+        x, y, _ = match.marks[-1]
+        self.assertTrue(T.TCourt.in_singles(0, x, y, slack=30))
+        match.marks = [[x, y, T.MARK_LIFE - 1]]
+        run(match, 1, [inp])
+        self.assertEqual(match.marks, [])
+
+    def _quase_na_linha(self, match, alvo):
+        b = match.ball
+        b.held_by = None
+        f = match.side_player(1)
+        b.x, b.y, b.z = f.x - 10, T.TCourt.MID_Y, 40.0
+        b.vx, b.vy, b.vz, _ = T.plan_shot(b.x, b.y, b.z, alvo[0], alvo[1], T.BASE_SPEED)
+        match.state = "rali"
+        match.serving = False
+        match._launched(f)
+
+    def test_bola_quase_na_linha_abre_o_olho_da_iara(self):
+        match, p1, p2, inp = partida()
+        p1.y = T.TCourt.MID_Y - 200                              # longe: deixa a bola passar
+        self._quase_na_linha(match, (T.TCourt.LEFT - T.SLACK_X + 2, T.TCourt.MID_Y + 100))
+        self.assertTrue(ate(match, lambda: match.eye is not None, [inp], 300))
+        self.assertTrue(match.eye["inside"])                    # a marca encostou na linha de fundo
+        self.assertEqual(match.eye["axis"], "x")
+        frame = match.frame
+        run(match, T.EYE_FRAMES - 1, [inp])
+        self.assertEqual(match.frame, frame)                    # a partida para
+        run(match, 2, [inp])
+        self.assertIsNone(match.eye)
+        self.assertGreater(match.frame, frame)
+
+    def test_bola_longe_da_linha_nao_abre_o_olho(self):
+        match, p1, p2, inp = partida()
+        p1.y = T.TCourt.MID_Y - 200
+        self._quase_na_linha(match, (T.TCourt.LEFT + 120, T.TCourt.MID_Y + 100))
+        self.assertTrue(ate(match, lambda: match.bounces >= 1, [inp], 300))
+        self.assertIsNone(match.eye)
+        self.assertEqual(match.eyes, 0)
+
+    def test_ponto_que_fecha_o_game_em_camera_lenta(self):
+        match, p1, p2, inp = partida()
+        for _ in range(3):
+            match.placar.point(0)
+        match._point(0, "PONTO!")                               # 40 a 0 e ponto: game
+        self.assertGreater(match.tslow, 0)
+        self.assertEqual(match.slow_focus, ("game", p1))
+        frame = match.frame
+        run(match, 9, [inp])
+        self.assertEqual(match.frame - frame, 3)                # um quadro do jogo a cada 3 da tela
+        self.assertEqual(match.focus_points(), [(p1.x, p1.y - 30)])     # a câmera chega perto
+
+    def test_aperto_na_camera_lenta_nao_se_perde(self):
+        random.seed(5)
+        match, p1, p2, _ = partida()
+        inp = FakeInput()                                       # como o controle de verdade: o aperto
+        match.controllers[p1] = inp                             # vale só no quadro de tela em que aconteceu
+        bola_vindo(match)
+        match._start_slow(30, ("game", p1))
+        inp.tap("attack")
+        match.update()                                          # quadro pulado pela câmera lenta
+        inp.end_frame()
+        self.assertIn("attack", match._latched.get(p1, ()))
+        self.assertIsNone(p1.t_press)
+        for _ in range(3):
+            match.update()
+            inp.end_frame()
+        self.assertIsNotNone(p1.t_press)                        # o aperto guardado valeu
+
+    def test_smash_em_camera_lenta_so_de_quem_joga(self):
+        match, p1, p2, inp = partida()
+        p2.x, p2.y = 1600, T.TCourt.MID_Y + 200
+        match.mark = (1000, T.TCourt.MID_Y - 150)               # dentro e longe do P2
+        match._maybe_slow_smash(p1)
+        self.assertGreater(match.tslow, 0)
+        match.tslow = 0
+        match._maybe_slow_smash(p1)
+        self.assertEqual(match.tslow, 0)                        # uma a cada 3 pontos
+        match.stats["pontos"] += T.SLOW_EVERY_POINTS
+        p1.x, p1.y = 300, T.TCourt.MID_Y + 200
+        match.mark = (700, T.TCourt.MID_Y - 150)
+        match._maybe_slow_smash(p2)
+        self.assertEqual(match.tslow, 0)                        # smash da CPU: sem câmera lenta
+
+    def test_desenha_estadio_olho_e_camera_lenta(self):
+        import pygame
+        g = game()
+        match, p1, p2, inp = partida()
+        screen = pygame.Surface((960, 540))
+        match.marks = [[T.TCourt.RIGHT - 4, T.TCourt.MID_Y, 0]]
+        match.cheer = 30
+        match.eye = {"x": T.TCourt.RIGHT - 4, "y": T.TCourt.MID_Y, "axis": "x",
+                     "edge": T.TCourt.RIGHT + T.LINE_W / 2, "inside": True, "t": 40}
+        match._start_slow(30, ("game", p1))
+        match.draw(screen, g.ui)
+        match.eye = None
+        match.camera.y = T.TCourt.H                             # lá embaixo: a outra arquibancada
+        match.draw(screen, g.ui)
+
+
 if __name__ == "__main__":
     unittest.main()

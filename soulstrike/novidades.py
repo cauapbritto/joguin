@@ -12,6 +12,19 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.65.0": [
+        {"title": "TÊNIS COM CARA DE TORNEIO", "scene": "modos", "tv": "tenis", "lines": [
+            "Golpes de verdade para todo mundo: saque com troféu, direita, esquerda de duas mãos, voleio, smash e balão.",
+            "Raquete nova em pixel art, com rastro no golpe e fogo na chapada e no smash.",
+            "No fim do ponto, quem ganhou vibra com o punho e quem perdeu põe a mão na cabeça.",
+            "A quadra virou estádio: torcida que pula no ponto, telão, gandulas e a IARA numa cadeira alta ao lado da rede.",
+        ]},
+        {"title": "OLHO DA IARA E CÂMERA LENTA", "scene": "modos", "tv": "tenis", "lines": [
+            "A bola deixa marca e poeira no saibro. Marca que encosta na linha vale: é DENTRO, como no saibro de verdade.",
+            "Bola quase na linha? A partida para um segundo e o OLHO DA IARA mostra a marca de perto.",
+            "Smash que o outro não alcança e o ponto que fecha o game passam em CÂMERA LENTA, com faixas de cinema.",
+        ]},
+    ],
     "1.64.0": [
         {"title": "TÊNIS: PRIMEIRO TESTE", "scene": "modos", "tv": "tenis", "lines": [
             "Cartão novo no menu: TÊNIS · TESTE. Um contra um numa quadra de saibro, contra a CPU ou o P2.",
