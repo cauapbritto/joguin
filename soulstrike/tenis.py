@@ -1590,13 +1590,17 @@ class TennisMatch(Match):
         if self.state in ("saque", "lance") and self.placar.played < 2 and \
                 any(not f.is_cpu for f in self.fighters):
             self._draw_legend(screen, ui)
-        if self.tslow > 0:
-            done = self.tslow_len - self.tslow
-            arte.draw_letterbox(screen, ui, min(1.0, done / 10, self.tslow / 10), "CÂMERA LENTA")
         if self.eye is not None:
             e = self.eye
             arte.draw_eye(screen, ui, self.arena.floor, (e["x"], e["y"]), (e["axis"], e["edge"]), e["inside"],
                           e["inside"], cam.to_screen(e["x"], e["y"]), self._iara_img(30), e["t"] / EYE_FRAMES)
+
+    def _draw_hud_layer(self, screen, ui):
+        # as faixas da câmera lenta ficam por baixo do placar (por cima, escondiam a linha do P1)
+        if self.tslow > 0:
+            done = self.tslow_len - self.tslow
+            arte.draw_letterbox(screen, ui, min(1.0, done / 10, self.tslow / 10), "CÂMERA LENTA")
+        super()._draw_hud_layer(screen, ui)
 
     def _draw_legend(self, screen, ui):
         """Os golpes, nos primeiros pontos (os botões são os do futebol)."""
