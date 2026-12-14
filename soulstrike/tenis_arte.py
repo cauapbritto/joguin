@@ -79,6 +79,22 @@ def draw_racket(surf, color, hand, angle, scale=1.0):
     surf.blit(img, img.get_rect(center=(round(hand[0] - grip.x), round(hand[1] - grip.y))))
 
 
+FIRE = ((255, 240, 150), (255, 190, 60), (255, 110, 30), (200, 50, 20))
+
+
+def draw_racket_fire(surf, head, scale, tick):
+    """Raquete em fogo: línguas de chama subindo da cabeça da raquete, piscando."""
+    hx, hy = head
+    for i in range(6):
+        phase = (tick * 0.35 + i * 1.7) % 6.0
+        up = phase * 4 * scale
+        x = hx + math.sin(tick * 0.4 + i * 2.1) * 7 * scale
+        r = max(1, round((7 - phase) * scale * 0.9))
+        color = FIRE[min(len(FIRE) - 1, int(phase * 0.7))]
+        pygame.draw.circle(surf, color, (round(x), round(hy - up)), r)
+    pygame.draw.circle(surf, FIRE[0], (round(hx), round(hy)), max(2, round(4 * scale)))
+
+
 def draw_swing_trail(surf, hand, angles, scale, hot=False):
     """Rastro da cabeça da raquete nos últimos quadros (fogo na chapada e no smash)."""
     if len(angles) < 2:

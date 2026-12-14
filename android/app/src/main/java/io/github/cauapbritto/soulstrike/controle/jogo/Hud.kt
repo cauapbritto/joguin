@@ -166,6 +166,11 @@ fun posicoesDosBotoes(defs: List<DefBotao>, zona: Rect, alturaTela: Float, k: Fl
             tam = ltam
             x = lx + canto.first * lr
             y = ly + canto.second * lr
+        } else if (d.pos == "dsup") {
+            // tênis: o SUPER pequeno, na diagonal de cima e à esquerda do losango
+            tam = pequeno * 0.9f
+            x = lim(lx - 1.22f * lr, tam / 2f + 4f, zw - tam / 2f)
+            y = lim(ly - 1.22f * lr, tam / 2f + 4f, zh - tam / 2f)
         } else if (d.pos != "main") {
             val a = Math.toRadians(ANGULOS[d.pos] ?: 180.0)
             val r = if (d.pos == "ww" || d.pos == "nn") anel2 else anel1

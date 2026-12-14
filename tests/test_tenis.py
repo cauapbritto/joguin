@@ -961,7 +961,9 @@ class LosangoTest(unittest.TestCase):
         hub.hud = "tennis"                                                  # a tela da partida faz isso
         self.assertTrue(ate(match, lambda: hub.status(1)["me"]["tennis"] is not None, [inp], 300))
         me = hub.status(1)["me"]
-        self.assertEqual(me["tennis"], {"charge": 0.0, "dive": 0.0, "now": False, "serve": True})
+        self.assertEqual({k: me["tennis"][k] for k in ("charge", "dive", "now", "serve")},
+                         {"charge": 0.0, "dive": 0.0, "now": False, "serve": True})
+        self.assertEqual(me["tennis"]["super"], 0.0)                         # a barra do botão SUPER
         self.assertIn("tennis", rapido.FAST_ME)                             # vai no pulso do app
         hub.hud = "soccer"
         self.assertIsNone(hub.status(1)["me"]["tennis"])                     # fora do tênis não manda
@@ -1023,12 +1025,12 @@ class LosangoTest(unittest.TestCase):
         teclado = match.legend_entry(1)
         self.assertEqual(teclado[0], "P1 · TECLADO")
         self.assertEqual([t for t, _ in teclado[1]], ["E", "F", "ESPAÇO", "G"])   # CURTA, BALÃO, MERGULHO, GOLPE
-        self.assertEqual(teclado[2], "CORRER: SHIFT")
+        self.assertEqual(teclado[2], "CORRER: SHIFT · SUPER: Q")              # v1.69: a tecla do SUPER
         with mock.patch.object(match.game.gamepads, "pad_of", lambda slot: PadFalso("Xbox Wireless Controller")):
             xbox = match.legend_entry(1)
         self.assertEqual(xbox[0], "P1 · XBOX")
         self.assertEqual([t for t, _ in xbox[1]], ["Y", "X", "B", "A"])
-        self.assertEqual(xbox[2], "CORRER: RT")
+        self.assertEqual(xbox[2], "CORRER: RT · SUPER: RB")
         with mock.patch.object(match.game.gamepads, "pad_of", lambda slot: PadFalso("PS5 Controller")):
             ps = match.legend_entry(1)
         self.assertEqual([sym for _, sym in ps[1]], ["y", "x", "b", "a"])     # símbolos desenhados

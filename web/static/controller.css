@@ -556,6 +556,13 @@ body.locked .opt { opacity: .55; }
   box-shadow: 0 0 0 4px #f4ffd8, 0 0 16px 6px rgba(120, 255, 140, .75);
   animation: tn-now .22s ease-in-out infinite alternate;
 }
+/* o SUPER do tênis: pronto pulsa dourado, ligado brilha */
+.pb-tsuper.ready::after, .pb-tsuper.active::after {
+  content: ""; position: absolute; inset: -12px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 3px #ffe08a, 0 0 14px 5px rgba(255, 210, 90, .7);
+  animation: tn-now .3s ease-in-out infinite alternate;
+}
+.pb-tsuper.active::after { box-shadow: 0 0 0 3px #fff, 0 0 18px 7px rgba(255, 255, 255, .6); }
 @keyframes tn-now { from { transform: scale(.94); opacity: .5; } to { transform: scale(1.04); opacity: 1; } }
 @keyframes tn-charged { to { opacity: .35; } }
 

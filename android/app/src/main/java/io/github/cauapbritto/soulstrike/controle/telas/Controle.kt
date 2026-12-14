@@ -142,6 +142,8 @@ fun botoesDoModo(perfil: String, heroi: Heroi?, mao: Mao?): List<DefBotao> {
             DefBotao("special", "dw", "BALÃO", R.drawable.i_balao, EstiloBotao.AZUL),
             DefBotao("dodge", "de", "MERGULHO", R.drawable.i_mergulho, EstiloBotao.VERMELHO),
             DefBotao("dribble", "dn", "CURTA", R.drawable.i_curta, EstiloBotao.AMARELO),
+            // o SUPER pequeno, na diagonal de cima do losango (o anel é a barra do placar)
+            DefBotao("super", "dsup", curto(heroi?.superTenis, "SUPER"), R.drawable.i_habilidade, EstiloBotao.SUPER),
         )
         "luta" -> listOf(
             DefBotao("attack", "main", "SOCO", R.drawable.i_atacar, EstiloBotao.PRINCIPAL),
@@ -184,6 +186,12 @@ private fun aneisDoModo(perfil: String, r: Rapido): Map<String, Anel> {
                 out["attack"] = Anel(min(1f, r.tenisCarga), if (cheia) Color(0xFFFF6A3C) else Color(0xFFFFB84A), pronto = cheia)
             }
             if (r.tenisMergulho > 0f) out["dodge"] = Anel((1f - r.tenisMergulho).coerceIn(0f, 1f), Cores.Bone, apagado = true)
+            // o SUPER: a barra enchendo (apagado), cheia (pronto) ou o tempo que falta com ele ligado
+            val barra = r.tenisSuper
+            if (barra != null) {
+                val vivo = r.tenisSuperPronto || r.tenisSuperLigado
+                out["super"] = Anel(barra.coerceIn(0f, 1f), Cores.Brass, apagado = !vivo, pronto = vivo)
+            }
         }
         "luta" -> {
             val en = r.energia.toFloat()
@@ -579,7 +587,11 @@ fun TelaControle(st: Status, me: Me) {
         }
     }
 
-    val defs = remember(perfil, heroi, mao) { botoesDoModo(perfil, heroi, mao) }
+    // TÊNIS LIMPO: o jogo não manda a barra e o SUPER do losango some
+    val semSuper = perfil == "tenis" && rapido.tenisSuper == null
+    val defs = remember(perfil, heroi, mao, semSuper) {
+        botoesDoModo(perfil, heroi, mao).filter { !(semSuper && it.acao == "super") }
+    }
     val aneis = aneisDoModo(perfil, rapido)
     val contador = contadorDoModo(perfil, rapido)
     val futebol = perfil == "futebol" || perfil == "basquete" || perfil == "tenis"

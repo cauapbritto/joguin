@@ -543,10 +543,42 @@ def tv_tenis(screen, ui, rect, t, cover="tenis"):
         ui.text(screen, "DENTRO!", theme.S, (214, 236, 70), (rect.x + 90, rect.y + 40))
 
 
+def tv_tenis_super(screen, ui, rect, t):
+    """TÊNIS: os SUPERs passando um a um na quadra Soul, com o tenista, o nome, o que faz e o contra."""
+    from ..tenis_super import SUPERS
+    _cover(screen, ui, "tenis_soul", rect)
+    veil = pygame.Surface(rect.size, pygame.SRCALPHA)
+    veil.fill((8, 6, 14, 120))
+    screen.blit(veil, rect)
+    keys = list(SUPERS)
+    i, u = divmod(t, 150)                                       # um SUPER a cada 2,5 segundos
+    key = keys[i % len(keys)]
+    power = SUPERS[key]
+    cx, cy = rect.x + 110, rect.bottom - 40
+    glow = pygame.Surface((160, 160), pygame.SRCALPHA)
+    r = 50 + round(8 * math.sin(t * 0.15))
+    pygame.draw.circle(glow, (*power.color, 70), (80, 80), r)
+    screen.blit(glow, (cx - 80, cy - 120), special_flags=pygame.BLEND_ADD)
+    pose = ("golpe_dir", 1 if (u // 8) % 2 else 2) if u > 40 else ("parado", t // 6)
+    actor(screen, ui, key, cx, cy, "direita", *pose, k=3)
+    k = min(1.0, u / 10)
+    x = rect.x + 200 + round((1 - k) * 260)
+    ui.text(screen, "SUPER", theme.XS, theme.MUTED, (x, rect.y + 46), anchor="midleft")
+    ui.text(screen, power.name, theme.M, power.color, (x, rect.y + 70), anchor="midleft")
+    ui.paragraph(screen, power.desc, theme.XS, theme.BONE, (x, rect.y + 96), rect.right - x - 20, spacing=14)
+    if u > 50:
+        ui.text(screen, "CONTRA", theme.XS, theme.MUTED, (x, rect.y + 152), anchor="midleft")
+        ui.paragraph(screen, power.counter, theme.XS, theme.MOSS, (x, rect.y + 166), rect.right - x - 20, spacing=14)
+    for j in range(len(keys)):                                   # os 22, um pontinho para cada
+        dot = (rect.x + 200 + j * 12, rect.bottom - 22)
+        pygame.draw.circle(screen, power.color if j == i % len(keys) else (70, 64, 90), dot, 3)
+
+
 FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
-           "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras}
+           "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras, "tenis_super": tv_tenis_super}
 TV_TOPIC["tenis"] = "tenis"
 TV_TOPIC["tenis_quadras"] = "tenis"
+TV_TOPIC["tenis_super"] = "tenis"
 FOOTAGE.update(plantao_extra.FOOTAGE)                    # a edição extraordinária da 1.56.0
 TV_TOPIC.update(plantao_extra.TOPIC)
 

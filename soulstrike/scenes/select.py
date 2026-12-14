@@ -546,6 +546,8 @@ class CharSelectScene(_MenuScene):
             rows.append(("PLACAR", LENGTH_LABELS[settings.get("tenis_placar")], self._cycle_tennis_length))
             rows.append(("ASSISTÊNCIA", TENNIS_ASSIST[settings.get("tenis_assistencia")].label,
                          self._cycle_tennis_assist))
+            from ..tenis import CLEAN_LABELS
+            rows.append(("SUPERS", CLEAN_LABELS[bool(settings.get("tenis_limpo"))], self._toggle_tennis_clean))
         elif self.soccer and not self.basket:
             rows.append(("ASSISTÊNCIA", ASSIST_LEVELS[s.assist].label, self._cycle_assist))
             if len(self.soccer_maps) > 1 and s.mode in ("soccer1", "soccer2"):
@@ -573,6 +575,10 @@ class CharSelectScene(_MenuScene):
         cur = settings.get("tenis_assistencia")
         i = ASSIST_ORDER.index(cur) if cur in ASSIST_ORDER else 0
         settings.change("tenis_assistencia", ASSIST_ORDER[(i + step) % len(ASSIST_ORDER)])
+        self.sfx("click", 0.4)
+
+    def _toggle_tennis_clean(self, step=1):
+        settings.change("tenis_limpo", not settings.get("tenis_limpo"))
         self.sfx("click", 0.4)
 
     def _toggle_uniform(self, step=1):
@@ -898,9 +904,14 @@ class CharSelectScene(_MenuScene):
     def _card_blocks(self, stats):
         """Os textos do cartão abaixo das barras: [(título, cor, descrição)]."""
         if self.tennis:
-            return [("TÊNIS: GOLPE NO TEMPO", theme.BRASS,
-                     "GOLPE (segure e solte: CHAPADA), BALÃO no PASSE, CURTA no COLADO e MERGULHO no CORTE. "
-                     "O SUPER de cada um vem numa próxima etapa.")]
+            if settings.get("tenis_limpo"):
+                return [("TÊNIS LIMPO", theme.BRASS,
+                         "Sem SUPERs, sem raquete em fogo e sem rali quente: só o golpe no tempo. GOLPE (segure "
+                         "e solte: CHAPADA), BALÃO, CURTA e MERGULHO.")]
+            from ..tenis_super import of as tennis_super
+            power = tennis_super(stats.key)
+            return [("SUPER: " + power.name, theme.BRASS, power.desc),
+                    ("CONTRA:", theme.MOSS, power.counter)]
         if self.soccer:
             basket = self.game.session.basket
             power = (BASKET_POWERS if basket else SOCCER_POWERS)[stats.key]
@@ -1120,7 +1131,9 @@ class CharSelectScene(_MenuScene):
             ui.text(screen, rule, theme.XS, theme.BRASS, (c.centerx, c.y + 188))
             if self.tennis:
                 from ..tenis import TENNIS_ASSIST
-                tip = "O X no chão mostra onde a bola vai quicar. Balão vence quem sobe à rede."
+                tip = ("O X no chão mostra onde a bola vai quicar. Balão vence quem sobe à rede."
+                       if settings.get("tenis_limpo") else
+                       "Golpe perfeito, winner e ace enchem a barra. Cheia: SUPER (RB, Q ou o botão do celular).")
                 assist = TENNIS_ASSIST[settings.get("tenis_assistencia")].label
             else:
                 tip = "Cada personagem tem um poder próprio no botão SUPER."

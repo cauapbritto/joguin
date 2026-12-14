@@ -233,6 +233,7 @@ private fun TelaSelecao(st: Status, me: Me) {
     val heroi = canal.roster.getOrNull(me.personagem)
     val futebol = st.modo == "soccer"
     val basquete = futebol && st.hud == "basket"
+    val tenis = futebol && st.hud == "tennis"
     val pronto = me.pronto
     Column(Modifier.fillMaxSize()) {
         Cabecalho {
@@ -289,6 +290,13 @@ private fun TelaSelecao(st: Status, me: Me) {
                     // a habilidade (ou o SUPER do futebol e do basquete) e a arma de tiro
                     Column(verticalArrangement = Arrangement.spacedBy(4.u)) {
                         when {
+                            tenis && heroi.superTenis.isNotEmpty() -> {
+                                Texto("SUPER: " + heroi.superTenis.uppercase(), cor = Cores.Brass)
+                                if (heroi.superTenisDesc.isNotEmpty()) Texto(heroi.superTenisDesc, cor = Cores.Muted)
+                                if (heroi.contraTenis.isNotEmpty()) {
+                                    Texto("CONTRA: " + heroi.contraTenis, cor = Cores.Muted)
+                                }
+                            }
                             basquete -> {
                                 Texto("SUPER: " + heroi.superBasquete.uppercase(), cor = Cores.Brass)
                                 if (heroi.superBasqueteDesc.isNotEmpty()) Texto(heroi.superBasqueteDesc, cor = Cores.Muted)

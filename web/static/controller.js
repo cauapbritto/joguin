@@ -282,6 +282,10 @@
           size = dsize;
           x = dx0 + DIAMOND[pos][0] * dr;
           y = dy0 + DIAMOND[pos][1] * dr;
+        } else if (pos === "dsup") {                     // tênis: o SUPER pequeno em cima e à esquerda
+          size = small * 0.9;
+          x = clamp(dx0 - 1.22 * dr, size / 2 + 4, zr.width - size / 2);
+          y = clamp(dy0 - 1.22 * dr, size / 2 + 4, zr.height - size / 2);
         } else if (pos !== "main") {
           var a = ANGLES[pos] * Math.PI / 180;
           var r = (pos === "ww" || pos === "nn") ? ring2 : ring1;
@@ -535,6 +539,20 @@
     var dive = t.dive || 0;
     m.classList.toggle("cooling", dive > 0);
     m.style.setProperty("--p", (1 - dive).toFixed(3));
+    // o SUPER: o anel é a barra (cheia = pronto); ligado, mostra o tempo que falta; TÊNIS LIMPO esconde
+    var s = $("tn-super");
+    var off = t.super === null || t.super === undefined;
+    s.classList.toggle("hidden", off);
+    if (off) return;
+    s.style.setProperty("--p", Math.min(1, t.super).toFixed(3));
+    s.classList.toggle("ready", !!t.ready);
+    s.classList.toggle("cooling", !t.ready && !t.on);
+    s.classList.toggle("active", !!t.on);
+    var sname = (t.name || "SUPER").toUpperCase();
+    if (s.dataset.label !== sname) {
+      s.dataset.label = sname;
+      s.querySelector(".pbl").textContent = sname;
+    }
   }
 
   function useHud(name) {
@@ -717,7 +735,11 @@
     var weapon = ch.weapons[me.weapon] || ch.weapons[0];
     var gun = ch.weapons.filter(function (w) { return !w.melee; })[0];
     var basket = mode === "soccer" && status && status.hud === "basket";
-    $("ability").innerHTML = basket
+    var tennisSel = mode === "soccer" && status && status.hud === "tennis";
+    $("ability").innerHTML = tennisSel
+      ? "<b>SUPER: " + (ch.tennis_power || "") + "</b>" + (ch.tennis_desc || "") +
+        (ch.tennis_counter ? "<br><b>CONTRA:</b>" + ch.tennis_counter : "")
+      : basket
       ? "<b>SUPER: " + (ch.basket_power || "") + "</b>" + (ch.basket_desc || "") +
         (ch.basket_passive ? "<br><b>SEMPRE:</b>" + ch.basket_passive : "")
       : mode === "soccer"

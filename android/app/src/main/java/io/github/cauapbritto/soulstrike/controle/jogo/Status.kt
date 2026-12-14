@@ -56,6 +56,12 @@ data class Rapido(
     val tenisAgora: Boolean = false,
     /** Tênis: é a sua vez de sacar (o GOLPE vira SACAR). */
     val tenisSaque: Boolean = false,
+    /** Tênis: a barra de SUPER (0 a 1; ligado, o tempo que falta). null = TÊNIS LIMPO (sem SUPER). */
+    val tenisSuper: Float? = null,
+    /** Tênis: a barra está cheia (o SUPER pode ser usado). */
+    val tenisSuperPronto: Boolean = false,
+    /** Tênis: o SUPER está ligado (ou armado, esperando o golpe). */
+    val tenisSuperLigado: Boolean = false,
 ) {
     companion object {
         fun de(me: JSONObject?): Rapido {
@@ -79,6 +85,10 @@ data class Rapido(
                 tenisMergulho = tenis?.optDouble("dive", 0.0)?.toFloat() ?: 0f,
                 tenisAgora = tenis?.optBoolean("now") ?: false,
                 tenisSaque = tenis?.optBoolean("serve") ?: false,
+                tenisSuper = if (tenis == null || tenis.isNull("super") || !tenis.has("super")) null
+                    else tenis.optDouble("super", 0.0).toFloat(),
+                tenisSuperPronto = tenis?.optBoolean("ready") ?: false,
+                tenisSuperLigado = tenis?.optBoolean("on") ?: false,
             )
         }
     }
@@ -229,6 +239,9 @@ class Heroi(val o: JSONObject) {
     val superBasquete = o.texto("basket_power")
     val superBasqueteDesc = o.texto("basket_desc")
     val passivaBasquete = o.texto("basket_passive")
+    val superTenis = o.texto("tennis_power")
+    val superTenisDesc = o.texto("tennis_desc")
+    val contraTenis = o.texto("tennis_counter")
     val armas: List<ArmaHeroi> = o.optJSONArray("weapons").objetos().map {
         ArmaHeroi(it.texto("name"), it.texto("icon"), it.optBoolean("melee"), it.optDouble("damage", 0.0).toFloat(),
             it.optInt("mag"), it.texto("note"))

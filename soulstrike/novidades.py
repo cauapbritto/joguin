@@ -12,6 +12,24 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.69.0": [
+        {"title": "OS SUPERS DO TÊNIS", "scene": "modos", "tv": "tenis_super", "lines": [
+            "Cada um dos 22 tem um SUPER só do tênis. A barra embaixo do nome, no placar, enche com golpe perfeito, winner e ace.",
+            "Cheia, aperte o SUPER: RB no controle, Q (ou U) no teclado ou o botão pequeno em cima do losango do celular.",
+            "Uns ficam armados para o próximo golpe (CORTE DE ESPADA, MIRA LASER, BOLA FANTASMA), outros valem uns segundos (GIGANTE, CHÃO CONGELADO, PAREDÃO NA REDE).",
+            "SOMBRA, GANCHO e SMASH VOADOR disparam sozinhos na hora certa. A CPU usa também.",
+        ]},
+        {"title": "TODO SUPER TEM CONTRA", "scene": "modos", "tv": "tenis_super", "lines": [
+            "Voleio antes do quique quebra o CORTE, o GRAU e a BOMBA. Deixar quicar descarrega a BOLA ELÉTRICA.",
+            "Balão passa por cima do GIGANTE e do PAREDÃO. Mergulho anula o CANHÃO. Na CANETA, olhe a sombra e não o X.",
+            "No VÍRUS a bola vira duas: a de verdade tem sombra. O contra de cada um aparece no cartão da escolha.",
+        ]},
+        {"title": "RAQUETE EM FOGO E RALI QUENTE", "scene": "modos", "tv": "tenis_super", "lines": [
+            "Ganhou 3 pontos seguidos? A raquete pega fogo e a bola sai mais rápida até você perder um ponto.",
+            "Do 10º golpe do ponto em diante é RALI QUENTE: a bola brilha e acelera a cada golpe.",
+            "Quer só o golpe no tempo? Nas regras, SUPERS: TÊNIS LIMPO desliga os três.",
+        ]},
+    ],
     "1.68.0": [
         {"title": "TÊNIS NA GRAMA E NA QUADRA SOUL", "scene": "modos", "tv": "tenis_quadras", "lines": [
             "Duas quadras novas no tênis. Escolha na tela dos personagens: SAIBRO, GRAMA, SOUL ou ALEATÓRIA.",
