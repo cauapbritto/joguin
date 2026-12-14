@@ -33,6 +33,7 @@ import pygame
 
 from . import config, rumble, settings, theme
 from . import tenis_arte as arte
+from . import tenis_estadio as estadio
 from .ai import BALL_DIFFICULTIES
 from .entities import Entity, Particle
 from .fighter import FEET
@@ -174,6 +175,12 @@ DIVE_COOLDOWN = 24
 LOB_FRAMES = 104                # o balão fica tanto tempo no ar (alto: uns 270 px)
 DROP_FRAMES = 62                # a curtinha
 DROP_SPIN = (0.34, 0.45)        # efeito da curtinha: o quique guarda pouco da altura e da velocidade
+NEAR_LINE = 40                  # bola fora por até isso da linha (sem o olho): a torcida faz "uuh"
+# o estádio (tenis_estadio): gandulas (o da rede agachado, os 4 do fundo de pé), juízes de linha e fotógrafos
+KID_POSTS = ((850, 870, True), (130, 190, False), (1670, 190, False), (130, 830, False), (1670, 830, False))
+KID_BOUNDS = (40, 120, 1760, 880)
+LINE_JUDGES = ((95, 640), (1705, 360))           # um em cada fundo (o placar da TV cobre o canto de cima)
+PHOTOGRAPHERS = ((770, 168), (1180, 168))
 SHOT_NAMES = {"golpe": "GOLPE", "chapada": "CHAPADA", "balao": "BALÃO", "curta": "CURTINHA", "smash": "SMASH",
               "mergulho": "MERGULHO", "voleio": "VOLEIO"}
 
@@ -318,6 +325,7 @@ class TennisBall(Entity):
         self.trail = []
         self.keep, self.roll = BOUNCE_KEEP, ROLL_KEEP       # efeito no quique (a curtinha quase não sobe)
         self.hot = None                 # golpe forte (chapada, smash): o rastro fica vermelho
+        self.hidden = False             # na mão do gandula ou voando até quem saca (tenis_estadio)
 
     @property
     def sort_y(self):
@@ -336,6 +344,8 @@ class TennisBall(Entity):
         pass                            # quem anda com a bola é a partida (TennisMatch._update_ball)
 
     def draw(self, surf, camera):
+        if self.hidden:
+            return
         gx, gy = round(self.x - camera.x), round(self.y - camera.y)
         shrink = max(0.45, 1 - self.z / 260)
         sw, sh = round(16 * shrink), max(3, round(6 * shrink))
@@ -495,6 +505,10 @@ class TennisMatch(Match):
         self.point_side = None          # quem ganhou o último ponto (comemora; o outro lamenta)
         self.cheer = 0                  # quadros de torcida pulando
         self._iara = {}
+        players = [(f.side, f.stats.key, f.stats.name) for f in self.fighters]
+        self.crowd = estadio.Torcida(self.assets, TCourt.W, TCourt.NET_X, players,
+                                     seed=sum(ord(c) for _, key, _ in players for c in key))
+        self.crew = estadio.Equipe(KID_POSTS, LINE_JUDGES, PHOTOGRAPHERS, KID_BOUNDS, TCourt.NET_X)
         self._setup_point()
 
     # ── consultas ────────────────────────────
@@ -549,6 +563,7 @@ class TennisMatch(Match):
         return (sx, sy), (rx, ry)
 
     def _setup_point(self):
+        self.crew.release(self.ball)            # a bola do ponto que acabou fica no chão para o gandula
         (sx, sy), (rx, ry) = self._serve_spot()
         srv = self.server
         rcv = self.side_player(1 - srv.side)
@@ -575,6 +590,7 @@ class TennisMatch(Match):
         self.mark = self.ideal = None
         self.rally = 0
         self.cpu_wait = CPU_SERVE_WAIT
+        self.crew.serve_ball(self, throw=not self.second)      # no 2º saque a bola já está no bolso
 
     def _hold_ball(self):
         f = self.ball.held_by
@@ -661,6 +677,7 @@ class TennisMatch(Match):
         return True
 
     def toss(self, f):
+        self.crew.catch(self.ball)              # apertou antes da bola do gandula chegar: pega na hora
         self.state = "lance"
         self.toss_frame = self.frame
         self.ball.held_by = None
@@ -1054,6 +1071,8 @@ class TennisMatch(Match):
     def step(self):
         if self.cheer:
             self.cheer -= 1
+        self.crowd.update(self.ball.x, self.state == "rali" and self.rally >= estadio.HOT_RALLY)
+        self.crew.update(self)
         for m in self.marks:
             m[2] += 1
         if self.marks and self.marks[0][2] >= MARK_LIFE:
@@ -1373,10 +1392,14 @@ class TennisMatch(Match):
         return min(options)
 
     def _check_line(self, b, rect, side, inside):
-        """Bola quase na linha: o olho da IARA abre (a partida para e mostra a marca de perto)."""
+        """Bola quase na linha: o olho da IARA abre (a partida para e mostra a marca de perto). Raspando
+        por fora (sem o olho), a torcida faz "uuh"."""
         gap, axis, edge = self.line_gap(b.x, b.y, rect, side)
         if abs(gap) > EYE_CLOSE:
+            if not inside and gap > -NEAR_LINE:
+                self.crowd.uuh()
             return
+        self.crowd.uuh()
         self.eye = {"x": b.x, "y": b.y, "axis": axis, "edge": edge, "inside": inside, "t": 0}
         self.eyes += 1
         self.assets.play("click", 0.45, at=b.x)
@@ -1426,6 +1449,8 @@ class TennisMatch(Match):
 
     def _say(self, text):
         self.call = (text, 70)
+        if text == "FORA!":
+            self.crew.out_call(self.ball.x)
 
     def _point(self, side, why, error=None, banner=None):
         """Ponto para o lado `side`."""
@@ -1441,6 +1466,9 @@ class TennisMatch(Match):
         event = self.placar.point(side)
         self.point_side = side
         self.cheer = 70 if self.rally >= 6 or event != "ponto" else 30
+        self.crowd.point(side, big=event != "ponto" or self.rally >= estadio.HOT_RALLY)
+        if event != "ponto" or why == "ACE!":
+            self.crew.photo(big=True)
         if event != "ponto":
             self._start_slow(SLOW_GAME, ("game", winner))     # o ponto que fecha o game, em câmera lenta
         title = banner or why
@@ -1530,16 +1558,12 @@ class TennisMatch(Match):
         """Arquibancadas, telão e gandulas; marca no chão (X onde a bola vai quicar) e, na assistência
         alta, o ponto certo de bater."""
         t = self.frame
-        arte.draw_stands(view, cam, TCourt.W, TCourt.H, t, self.cheer > 0)
+        self.crowd.draw(view, cam, t)
         flash = None
         if self.banner and self.banner_age < 70 and (t // 8) % 2 == 0 and self.eye is None:
             flash = (self.banner[0], self.banner[2])
         arte.draw_scoreboard(view, cam, self.assets, TCourt.NET_X + 130, 6, self._board_lines(), flash)
-        up = self.dead or self.state in ("saque", "lance", "ponto")
-        for x, y, facing in ((TCourt.NET_X - 50, TCourt.MID_Y + TCourt.DOUBLES_HALF + 70, 1),
-                             (TCourt.LEFT - 120, 190, 1), (TCourt.RIGHT + 120, 190, -1),
-                             (TCourt.LEFT - 120, 830, 1), (TCourt.RIGHT + 120, 830, -1)):
-            arte.draw_ball_kid(view, cam, x, y, facing, up)
+        self.crew.draw(view, cam, self.ball.x)
         if self.mark is not None and not self.dead:
             x, y = round(self.mark[0] - cam.x), round(self.mark[1] - cam.y)
             color = theme.TEAM_COLORS[self.target] if self.target is not None else theme.BONE
@@ -1565,6 +1589,7 @@ class TennisMatch(Match):
                       TCourt.NET_H)
         arte.draw_umpire_chair(view, cam, TCourt.NET_X + 56, TCourt.MID_Y - TCourt.DOUBLES_HALF - 34,
                                self._iara_img(64, self.frame // 8), self.frame)
+        self.crew.draw_ball(view, cam, self.ball)
 
     def draw(self, screen, ui):
         super().draw(screen, ui)

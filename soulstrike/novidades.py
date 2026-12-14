@@ -12,6 +12,19 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.66.0": [
+        {"title": "ESTÁDIO VIVO NO TÊNIS", "scene": "modos", "tv": "tenis", "lines": [
+            "Torcida nova, desenhada como os heróis, que vira a cabeça atrás da bola como no tênis de verdade.",
+            "Aplauso no ponto, todo mundo de pé no game, mão na cabeça com a bola raspando a linha e OLA no rali longo.",
+            "Cada lado torce para um: camisas e bandeirinhas na cor do time e a faixa VAI GEADA! na arquibancada.",
+            "Os heróis que não estão jogando assistem da grade, com o gato, o cachorro e o papagaio.",
+        ]},
+        {"title": "GANDULAS, JUÍZES E FOTÓGRAFOS", "scene": "modos", "tv": "tenis", "lines": [
+            "Depois do ponto, um gandula corre, pega a bola e volta para o lugar dele.",
+            "A bola do saque vem do gandula do fundo, em arco, até a mão de quem saca. Com pressa? Aperte o GOLPE e ela chega na hora.",
+            "Os juízes de linha levantam o braço no FORA, e os fotógrafos disparam o flash no ace e no game.",
+        ]},
+    ],
     "1.65.1": [
         {"title": "PLACAR NA CÂMERA LENTA", "scene": "modos", "tv": "tenis", "lines": [
             "Na câmera lenta do tênis, as faixas de cinema escondiam a linha do P1 no placar. Agora o placar aparece inteiro.",

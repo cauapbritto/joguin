@@ -1,11 +1,11 @@
-"""Arte da quadra de tênis: raquete em pixel art, arquibancada, telão, cadeira da IARA, gandulas, rede,
-marca do quique, faixas da câmera lenta e a lupa do olho da IARA.
+"""Arte da quadra de tênis: raquete em pixel art, telão, cadeira da IARA, rede, marca do quique, faixas
+da câmera lenta e a lupa do olho da IARA (a torcida, os gandulas, os juízes de linha e os fotógrafos
+ficam em tenis_estadio.py).
 
-Só desenho: as regras ficam em tenis.py. As superfícies que não mudam (torcida, raquete de cada cor)
+Só desenho: as regras ficam em tenis.py. As superfícies que não mudam (raquete de cada cor, marca)
 são montadas uma vez e guardadas.
 """
 import math
-import random
 
 import pygame
 
@@ -27,18 +27,11 @@ RACKET_ANGLES = {
 }
 IDLE_ANGLE = 325                    # parado: cabeça para cima e um pouco para trás
 
-CROWD_SHIRTS = ((48, 100, 220), (212, 54, 50), (236, 188, 62), (90, 170, 100), (236, 236, 226), (150, 90, 200),
-                (60, 60, 70), (240, 140, 60))
-CROWD_SKINS = ((232, 190, 150), (196, 140, 100), (150, 100, 70), (110, 72, 50), (240, 206, 170))
-CROWD_HAIRS = ((30, 26, 30), (80, 50, 30), (200, 160, 80), (140, 60, 40), (60, 60, 70))
-STANDS_H = 88                        # altura da arquibancada (em cima e embaixo da quadra)
 IARA_BLUE = (110, 230, 255)
 MARK_SIZE = (20, 8)                  # marca do quique no saibro (encostou na linha = dentro)
 
 _RACKETS = {}
-_CROWD = {}
 _MARK = {}
-_KIDS = {}
 
 
 # ── raquete ─────────────────────────────────────────────────────────
@@ -107,58 +100,6 @@ def angle_step(current, target, k=0.6):
     return (current + d * k) % 360
 
 
-# ── arquibancada ────────────────────────────────────────────────────
-def _crowd(width, top, phase):
-    """Arquibancada (3 degraus de gente e as placas de propaganda): `phase` 0 parada, 1 e 2 pulando."""
-    key = (width, top, phase)
-    surf = _CROWD.get(key)
-    if surf is not None:
-        return surf
-    surf = pygame.Surface((width, STANDS_H + 12), pygame.SRCALPHA)
-    rng = random.Random(5 if top else 9)
-    oy = 0 if top else 12                         # a placa fica do lado da quadra
-    surf.fill((40, 38, 48), (0, oy, width, STANDS_H))
-    for row in range(3):
-        ry = oy + row * 29
-        surf.fill((62, 60, 72) if row % 2 else (54, 52, 64), (0, ry + 20, width, 9))
-        for x in range(14, width - 10, 22):
-            if rng.random() < 0.12:
-                continue
-            shirt, skin, hair = rng.choice(CROWD_SHIRTS), rng.choice(CROWD_SKINS), rng.choice(CROWD_HAIRS)
-            dx = rng.randint(-3, 3)
-            group = (x // 22 + row) % 3
-            hop = 4 if phase and group == phase - 1 else 2 if phase and group == (phase % 3) else 0
-            px, py = x + dx, ry + 4 - hop
-            surf.fill(shirt, (px - 7, py + 9, 14, 10))
-            if phase and group == phase - 1:          # braços para cima na hora do ponto
-                surf.fill(skin, (px - 9, py - 1, 3, 9))
-                surf.fill(skin, (px + 6, py - 1, 3, 9))
-            surf.fill(skin, (px - 5, py, 10, 10))
-            if top:
-                surf.fill(hair, (px - 5, py, 10, 3))
-                surf.fill((30, 26, 34), (px - 3, py + 4, 2, 2))
-                surf.fill((30, 26, 34), (px + 1, py + 4, 2, 2))
-            else:
-                surf.fill(hair, (px - 5, py, 10, 8))        # de costas: só o cabelo
-    by = STANDS_H if top else 0
-    surf.fill((20, 22, 34), (0, by, width, 12))
-    for i, x in enumerate(range(40, width, 300)):
-        surf.fill((236, 188, 62) if i % 2 else (120, 200, 255), (x, by + 3, 150, 6))
-    _CROWD[key] = surf
-    return surf
-
-
-def draw_stands(view, cam, world_w, world_h, frame, cheering):
-    """As duas arquibancadas (a de baixo só aparece com a câmera lá embaixo). Torcida pula no ponto."""
-    phase = 1 + (frame // 6) % 2 if cheering else 0
-    vw, vh = view.get_size()
-    if cam.y < STANDS_H + 12:
-        view.blit(_crowd(world_w, True, phase), (-round(cam.x), -round(cam.y)))
-    y0 = world_h - STANDS_H - 12
-    if cam.y + vh > y0:
-        view.blit(_crowd(world_w, False, phase), (-round(cam.x), y0 - round(cam.y)))
-
-
 def draw_scoreboard(view, cam, assets, x, y, lines, flash=None):
     """Telão do fundo: nome do torneio, o ponto como a IARA chama e os games."""
     r = pygame.Rect(round(x - cam.x), round(y - cam.y), 250, 68)
@@ -197,46 +138,6 @@ def draw_umpire_chair(view, cam, x, y, iara, frame):
     if iara is not None:
         bob = round(3 * math.sin(frame * 0.08))
         view.blit(iara, iara.get_rect(midbottom=(x, y - 62 + bob)))
-
-
-def _kid(up):
-    """Gandula (boné e camiseta verdes, short branco): agachado com as mãos nos joelhos ou de pé."""
-    surf = _KIDS.get(up)
-    if surf is not None:
-        return surf
-    surf = pygame.Surface((30, 52), pygame.SRCALPHA)
-    x, y = 15, 50
-    lift = 6 if up else 0
-    skin, shirt, cap = (196, 140, 100), (40, 150, 80), (30, 120, 64)
-    pygame.draw.ellipse(surf, (90, 44, 28, 160), (x - 14, y - 4, 28, 8))
-    view = surf
-    view.fill((240, 240, 236), (x - 9, y - 14 - lift, 18, 8))                 # short
-    view.fill(skin, (x - 9, y - 6 - lift, 5, 6 + lift))                       # pernas
-    view.fill(skin, (x + 4, y - 6 - lift, 5, 6 + lift))
-    view.fill((250, 250, 250), (x - 11, y - 2, 7, 3))                         # tênis
-    view.fill((250, 250, 250), (x + 4, y - 2, 7, 3))
-    view.fill(shirt, (x - 9, y - 28 - lift, 18, 15))                          # camiseta
-    view.fill((20, 100, 50), (x - 9, y - 28 - lift, 18, 2))
-    if up:
-        view.fill(skin, (x - 12, y - 28 - lift, 4, 12))                       # braços para baixo
-        view.fill(skin, (x + 8, y - 28 - lift, 4, 12))
-    else:
-        view.fill(skin, (x - 12, y - 22, 4, 10))                              # mãos nos joelhos
-        view.fill(skin, (x + 8, y - 22, 4, 10))
-    view.fill(skin, (x - 6, y - 40 - lift, 12, 12))                           # cabeça
-    view.fill((30, 26, 34), (x - 1, y - 35 - lift, 2, 2))
-    view.fill((30, 26, 34), (x + 3, y - 35 - lift, 2, 2))
-    view.fill(cap, (x - 7, y - 43 - lift, 14, 5))                             # boné
-    view.fill(cap, (x + 3, y - 40 - lift, 7, 2))                              # aba
-    _KIDS[up] = surf
-    return surf
-
-
-def draw_ball_kid(view, cam, x, y, facing, up):
-    img = _kid(bool(up))
-    if facing < 0:
-        img = pygame.transform.flip(img, True, False)
-    view.blit(img, img.get_rect(midbottom=(round(x - cam.x), round(y - cam.y) + 2)))
 
 
 def draw_net(view, cam, net_x, top, bottom, h):

@@ -714,5 +714,197 @@ class ArteTest(unittest.TestCase):
         match.draw(screen, g.ui)
 
 
+class EstadioTest(unittest.TestCase):
+    """v1.66: torcida que segue a bola e reage, faixas, heróis na 1ª fila, gandulas, juízes e fotógrafos."""
+
+    def test_arte_do_gerador(self):
+        import json
+        import pygame
+        pecas = ROOT / "assets" / "pecas"
+        info = json.loads((pecas / "torcida.json").read_text(encoding="utf-8"))
+        atlas = pygame.image.load(str(pecas / "torcida.png"))
+        cw, ch = info["cell"]
+        self.assertEqual(info["states"], list(T.estadio.STATES))
+        self.assertEqual(atlas.get_size(), (cw * 2 * len(info["states"]), ch * len(info["fans"])))
+        self.assertEqual({f["time"] for f in info["fans"]}, {0, 1, None})     # camisa de cada time e neutras
+        for name in ("gandula_a_agachado0", "gandula_b_de_pe1", "gandula_a_correndo3", "gandula_b_pegando0",
+                     "gandula_a_jogando1", "juiz_linha_sentado0", "juiz_linha_braco0", "fotografo_mira0"):
+            self.assertTrue((pecas / f"{name}.png").is_file(), name)
+
+    def test_cabecas_seguem_a_bola(self):
+        match, *_ = partida()
+        c = match.crowd
+        c.look_x = 400.0
+        self.assertEqual(c.state_at(100, True, 0), "dir")          # a bola está à direita de quem senta em 100
+        self.assertEqual(c.state_at(420, True, 0), "meio")
+        self.assertEqual(c.state_at(900, False, 0), "esq")
+        for _ in range(40):
+            c.update(1500, False)
+        self.assertGreater(c.look_x, 1450)                          # vai atrás da bola, com atraso
+        row = c.top_rows[0]
+        segs = c.segments(row, 0, T.TCourt.W, 0)
+        self.assertEqual([s[2] for s in segs], ["dir", "meio", "esq"])
+        for a, _, _ in segs[1:]:                                    # os cortes caem no vão entre dois torcedores
+            self.assertIn(a, [round(m) for m in row.mids])
+
+    def test_ponto_palmas_e_game_de_pe(self):
+        match, *_ = partida()
+        match._point(0, "PONTO!")
+        self.assertEqual(match.crowd.react[0][0], "palmas")         # quem torce pelo lado 0 aplaude
+        self.assertIsNone(match.crowd.react[1])
+        match._point(0, "PONTO!")
+        match._point(0, "PONTO!")
+        match._point(0, "PONTO!")                                   # fecha o game
+        self.assertEqual(match.crowd.react[0][0], "pe")
+        self.assertEqual(match.crowd.react[1][0], "palmas")
+        self.assertIn(match.crowd.state_at(200, True, 0), ("pe0", "pe1"))
+
+    def test_uuh_na_bola_raspando_por_fora(self):
+        match, *_ = partida()
+        top, bottom = T.TCourt.MID_Y - T.TCourt.HALF, T.TCourt.MID_Y + T.TCourt.HALF
+        court = (T.TCourt.NET_X, top, T.TCourt.RIGHT, bottom)
+        far = T.TennisBall(T.TCourt.RIGHT + T.SLACK_X + 120, T.TCourt.MID_Y)
+        match._check_line(far, court, 1, False)
+        self.assertEqual(match.crowd.uuhs, 0)
+        near = T.TennisBall(T.TCourt.RIGHT + T.SLACK_X + 20, T.TCourt.MID_Y)
+        match._check_line(near, court, 1, False)
+        self.assertIsNone(match.eye)                                # longe demais para o olho da IARA
+        self.assertEqual(match.crowd.uuhs, 1)
+        self.assertEqual(match.crowd.state_at(300, False, 0), "uuh")
+
+    def test_ola_no_rali_longo(self):
+        match, *_ = partida()
+        match.state, match.rally = "rali", T.estadio.HOT_RALLY - 1
+        run(match, 1)
+        self.assertIsNone(match.crowd.ola)
+        match.state, match.rally = "rali", T.estadio.HOT_RALLY
+        run(match, 1)
+        self.assertIsNotNone(match.crowd.ola)
+        c = match.crowd
+        c.ola = 600
+        self.assertIn(c.state_at(600, True, 0), ("pe1",))
+        self.assertIn(c.state_at(T.TCourt.W - 600, False, 0), ("pe1",))   # embaixo a OLA vai ao contrário
+        for _ in range(300):
+            c.update(900, False)
+        self.assertIsNone(c.ola)
+        self.assertEqual(c.olas, 1)
+
+    def test_herois_de_fora_na_primeira_fila_e_faixas(self):
+        match, *_ = partida()
+        heroes = match.crowd.hero_keys
+        self.assertEqual(len(heroes), len(T.estadio.HERO_X))
+        self.assertEqual(len(set(heroes)), len(heroes))
+        self.assertNotIn("velocista", heroes)
+        self.assertNotIn("geada", heroes)
+        texts = [b[1] for b in match.crowd.top_rows[1].banners]
+        self.assertEqual(texts, ["VAI VELOCISTA!", "VAI GEADA!"])
+
+    def test_gandula_busca_a_bola_depois_do_ponto(self):
+        match, p1, p2, inp = partida()
+        run(match, 30, [inp])
+        b = match.ball
+        b.held_by = None
+        b.x, b.y, b.z = 300.0, 760.0, 0.0
+        b.vx = b.vy = b.vz = 0.0
+        match.state = "rali"
+        match._point(0, "PONTO!")
+        self.assertTrue(ate(match, lambda: match.crew.picked == 1, [inp], limite=T.POINT_PAUSE - 5))
+        self.assertTrue(b.hidden)                                   # está na mão do gandula
+        kid = match.crew.fetcher
+        self.assertEqual(kid.post, (130.0, 830.0))                  # o do fundo de baixo, o mais perto
+        self.assertTrue(ate(match, lambda: kid.state == "post", [inp], limite=300))
+        self.assertIsNone(match.crew.fetcher)
+
+    def test_bola_que_ficou_no_chao_e_buscada_depois(self):
+        match, p1, p2, inp = partida()
+        run(match, 30, [inp])
+        b = match.ball
+        b.held_by = None
+        b.x, b.y, b.z = 900.0, 300.0, 0.0
+        b.vx = b.vy = b.vz = 0.0
+        match.state = "rali"
+        match._point(0, "PONTO!")
+        match.pause = 1                                             # o próximo ponto começa já
+        run(match, 1, [inp])
+        self.assertEqual(match.state, "saque")
+        self.assertEqual(match.crew.loose, (900.0, 300.0))
+        self.assertIs(b.held_by, match.server)
+        self.assertTrue(ate(match, lambda: match.crew.loose is None, [inp], limite=400))
+        self.assertEqual(match.crew.picked, 1)
+
+    def test_gandula_joga_a_bola_para_quem_saca(self):
+        import pygame
+        match, p1, p2, inp = partida()
+        crew, b = match.crew, match.ball
+        self.assertIsNotNone(crew.throw)                            # a primeira bola já vem do gandula
+        self.assertTrue(b.hidden)
+        self.assertLess(crew.throw["kid"].post[0], T.TCourt.NET_X)  # o do fundo do lado de quem saca
+        surf = pygame.Surface((200, 200))
+        b.draw(surf, match.camera)                                  # escondida: não desenha
+        run(match, T.estadio.THROW_WIND + 4, [inp])
+        x, y, z = crew.thrown_ball(b)
+        self.assertGreater(z, b.z)                                  # no alto, em arco
+        run(match, T.estadio.THROW_FLY, [inp])
+        self.assertIsNone(crew.throw)
+        self.assertFalse(b.hidden)
+
+    def test_apertar_antes_pega_a_bola_na_hora(self):
+        match, p1, p2, inp = partida()
+        self.assertTrue(match.ball.hidden)
+        inp.tap("attack")
+        run(match, 1, [inp])
+        self.assertEqual(match.state, "lance")
+        self.assertFalse(match.ball.hidden)
+        self.assertIsNone(match.crew.throw)
+
+    def test_segundo_saque_sem_gandula(self):
+        match, p1, p2, inp = partida()
+        run(match, 30, [inp])
+        match._fault("FORA!")
+        run(match, T.FAULT_PAUSE + 1, [inp])
+        self.assertTrue(match.second)
+        self.assertEqual(match.state, "saque")
+        self.assertIsNone(match.crew.throw)
+        self.assertFalse(match.ball.hidden)
+
+    def test_juiz_de_linha_levanta_o_braco_no_fora(self):
+        match, *_ = partida()
+        match.ball.x = T.TCourt.RIGHT + 40
+        match._say("FORA!")
+        left, right = sorted(match.crew.judges, key=lambda j: j["x"])
+        self.assertGreater(right["arm"], 0)
+        self.assertEqual(left["arm"], 0)
+        match._say("REDE!")
+        self.assertEqual(match.crew.calls, 1)
+
+    def test_flash_no_ace_e_no_game(self):
+        match, p1, p2, inp = partida()
+        match._point(0, "PONTO!")
+        run(match, 30, [inp])
+        self.assertEqual(match.crew.flashes, 0)
+        match._point(0, "ACE!")
+        run(match, 30, [inp])
+        self.assertGreaterEqual(match.crew.flashes, 2)              # os dois fotógrafos
+
+    def test_desenha_o_estadio_com_tudo_acontecendo(self):
+        import pygame
+        g = game()
+        match, p1, p2, inp = partida()
+        screen = pygame.Surface((960, 540))
+        c, crew = match.crowd, match.crew
+        c.react = [["pe", 30], ["uuh", 30]]
+        c.ola, c.pet_mood = 700, ("feliz", 20)
+        kids = crew.kids
+        kids[0].state, kids[0].ball = "carry", True
+        kids[1].state = "pick"
+        kids[2].state, kids[2].t = "run", 5
+        crew.judges[0]["arm"] = 20
+        crew.photos[0]["flash"], crew.photos[0]["aim"] = 4, 10
+        for y in (0, T.TCourt.H):
+            match.camera.y = y
+            match.draw(screen, g.ui)
+        self.assertTrue(c.top_rows[0].strips)                       # as faixas foram montadas no 1º desenho
+
+
 if __name__ == "__main__":
     unittest.main()
