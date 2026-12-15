@@ -20,7 +20,9 @@ SPORT_POSES = (("pulo", 2), ("arremesso", 3), ("enterrada", 3), ("toco", 2), ("c
                ("comemora", 2), ("bate", 4), ("espera", 2), ("mergulho", 2),
                # tênis: saque, direita, esquerda, voleio, smash, balão, comemoração e lamento
                ("saque", 3), ("golpe_dir", 3), ("golpe_esq", 3), ("voleio", 2), ("smash", 3), ("balao", 2),
-               ("vibra", 2), ("lamenta", 1))
+               ("vibra", 2), ("lamenta", 1),
+               # cerimônia do campeão: de joelhos, aperto de mão, taça no peito e palmas
+               ("joelhos", 2), ("aperto", 1), ("abraca", 1), ("aplaude", 2))
 SHEET_FACTOR = 2                 # a arte é ampliada 2x sem suavizar
 TEAM_KITS = ("azul", "vermelho")  # uniforme do time 0 e do time 1 no futebol (characters/uniformes)
 MUSIC_FILES = {name: f"trilha_{name}.ogg" for name in ("menu", "casa", "garagem", "city", "arena", "futebol", "basquete",

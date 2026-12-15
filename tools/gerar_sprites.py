@@ -246,6 +246,13 @@ TENNIS_POSES = {
     "vibra": ({"bob": 1, "near_up": 2, "far_swing": -2, "lean": 1},                 # punho cerrado
               {"lift_a": 1, "lift_b": 1, "near_up": 1, "far_swing": -2}),
     "lamenta": ({"bob": 1, "near_up": -1, "far_up": -1, "lean": -1},),               # mãos na cabeça
+    # cerimônia do campeão: near_up 5 = mão à frente do peito (aperto de mão, taça, palmas)
+    "joelhos": ({"bob": 4, "near_up": 1, "far_up": 1},                              # de joelhos, braços para cima
+                {"bob": 3, "near_up": 1, "far_up": 1, "lean": -1}),
+    "aperto": ({"near_up": 5, "lean": 1},),                                          # aperto de mão na rede
+    "abraca": ({"near_up": 5, "far_up": 3, "hug": True},),                           # taça junto do peito
+    "aplaude": ({"near_up": 5, "far_up": 3, "clap": 1},                              # palmas: mãos abertas
+                {"near_up": 5, "far_up": 3, "clap": 2, "bob": 1}),                    # e batendo
 }
 
 
@@ -263,6 +270,7 @@ class Pose:
         hurt = dash = False
         kick_dx = 0                # de frente/costas: a perna da direita da imagem vai de lado até o pé (chute)
         sole = hug = False         # sole: canela dobrada para trás (a sola aparece); hug: braços abraçando a bola
+        clap = 0                   # palmas: 1 = mãos abertas na frente do peito, 2 = mãos batendo
         raise_a = raise_b = 0      # de frente/costas: braço levantado (1 = para cima)
         near_up = far_up = 0       # de lado: 1 = mão acima da cabeça, 2 = para cima e à frente, -1 = atrás da cabeça
         if kind == "andar":
@@ -339,9 +347,12 @@ class Pose:
             lift_a = lift_b = v.get("lift_a", 0)
             lift_b = v.get("lift_b", lift_b)
             near_up, far_up = v.get("near_up", 0), v.get("far_up", 0)
+            hug, clap = v.get("hug", False), v.get("clap", 0)
             if direction in ("frente", "costas"):    # de frente/costas: braço do alto vira braço levantado
                 raise_b = 1 if near_up in (1, 2, -1) else 0
                 raise_a = 1 if far_up in (1, 2, -1) else 0
+                if kind == "aperto":                 # de frente a mão do aperto vem para a câmera
+                    reach = 2
         elif kind == "comemora":                 # braços para cima, pulinho
             raise_a = raise_b = 1
             near_up = far_up = 1
@@ -352,7 +363,8 @@ class Pose:
         self.bob, self.lean, self.reach, self.stride = bob, lean, reach, stride
         self.lift_a, self.lift_b = lift_a, lift_b          # a: perna da esquerda da imagem / de trás
         self.wave, self.float, self.hurt, self.dash = wave, floaty, hurt, dash
-        self.kick_dx, self.sole, self.hug = kick_dx, sole, hug
+        self.kick_dx, self.sole, self.hug, self.clap = kick_dx, sole, hug, clap
+        self.kneel = kind == "joelhos"                      # de joelhos: canelas no chão, pés para trás
         # de frente/costas cada braço desce um pouco quando vai à frente
         self.arm_a = 1 if lift_b else 0
         self.arm_b = 1 if lift_a else 0
@@ -385,6 +397,9 @@ class Pose:
 
 def legs(c, p, pants, boots, wide=False):
     top = 25 + p.bob
+    if p.kneel:
+        kneel_legs(c, p, pants, boots, wide)
+        return
     if p.side:
         for off, lift, col, bcol in ((p.stride, p.lift_a, shade(pants, -30), shade(boots, -26)),
                                      (-p.stride, p.lift_b, pants, boots)):
@@ -422,6 +437,33 @@ def legs(c, p, pants, boots, wide=False):
         c.rect(x, bottom, 3, 2, boots)
         c.px(x, bottom, shade(boots, 26))
         c.rect(x, bottom + 2, 3, 1, shade(boots, -38))
+
+
+def kneel_legs(c, p, pants, boots, wide=False):
+    """De joelhos: de lado, a canela de trás deita no chão e a da frente fica em pé (um joelho para
+    cima); de frente, os joelhos encostam no chão e só a ponta das botas aparece atrás."""
+    top = 25 + p.bob
+    if p.side:
+        hx = p.hip_x
+        c.rect(hx - 5, 30, 6, 2, shade(pants, -30))                     # canela de trás no chão
+        c.rect(hx - 8, 30, 3, 2, shade(boots, -26))
+        c.rect(hx - 8, 32, 9, 1, shade(boots, -40))
+        c.rect(hx, top, 3, 31 - top, shade(pants, -30))                 # coxa de trás até o joelho
+        c.rect(hx + 1, top, 4, 2, pants)                                # coxa da frente para a frente
+        c.rect(hx + 3, top + 2, 3, 30 - top - 2, pants)                 # canela da frente em pé
+        c.px(hx + 4, top, shade(pants, 24))
+        c.rect(hx + 3, 30, 4, 2, boots)
+        c.px(hx + 6, 30, shade(boots, 22))
+        c.rect(hx + 3, 32, 4, 1, shade(boots, -34))
+        return
+    gap = 4 if wide else 2
+    lx, rx = 12 - gap // 2 - 3, 12 + gap // 2
+    for x in (lx, rx):
+        c.rect(x - 1 if x == lx else x + 1, 31, 3, 2, shade(boots, -30))   # ponta da bota atrás
+        c.rect(x, top, 3, 32 - top, pants)
+        c.rect(x + 2, top, 1, 32 - top, shade(pants, -24))
+        c.rect(x, 31, 3, 1, shade(pants, 22))                            # joelho no chão
+        c.rect(x, 32, 3, 1, shade(pants, -40))
 
 
 def sole(c, x, y, boots):
@@ -462,6 +504,20 @@ def arms(c, p, sleeve, hand, thick=2, cuff=None):
         near_arm(c, p, sleeve, hand, thick, cuff)
         return
     x, y, w, h = p.torso
+    if p.clap and p.dir == "frente":                              # palmas na frente do peito
+        cx = x + w // 2
+        gap = 3 if p.clap == 1 else 1
+        for ax in (x - thick, x + w):
+            c.rect(ax, y, thick, 1, shade(sleeve, 18))
+            c.rect(ax, y + 1, thick, 3, sleeve)
+        c.rect(x - thick, y + 3, cx - gap - (x - thick), 2, sleeve)      # antebraços subindo para o meio
+        c.rect(cx + gap, y + 3, x + w + thick - cx - gap, 2, sleeve)
+        c.rect(cx - gap - 2, y + 1, 2, 3, hand)
+        c.rect(cx + gap, y + 1, 2, 3, hand)
+        c.px(cx - gap - 2, y + 3, shade(hand, -30))
+        c.px(cx + gap + 1, y + 3, shade(hand, -30))
+        c.hand = (cx, y + 2)
+        return
     if p.hug:                                                      # abraçando a bola no peito
         cx = x + w // 2
         for ax in (x - thick, x + w):
@@ -514,9 +570,11 @@ def near_arm(c, p, sleeve, hand, thick=2, cuff=None):
     if p.near_up:
         # braço levantado: acima da cabeça (1), para cima e à frente (2) ou atrás da cabeça (-1)
         # 3 = mão baixa atrás do corpo, 4 = mão alta do outro lado (tênis: preparação e terminação)
+        # 5 = mão à frente do peito (aperto de mão, taça, palmas: com clap 1 a mão vai mais longe)
         hx, hy = {1: (x + w + 2, y - 10), 2: (x + w + 4 + max(0, p.reach - 1), y - 5), -1: (x - 4, y - 6),
-                  3: (x - 4, y + 4), 4: (x - 2, y - 7)}[p.near_up]
-        ex, ey = (sx + hx) // 2 + (1 if p.near_up == 2 else 0), (y + hy) // 2 + (1 if p.near_up in (3, 4) else 0)
+                  3: (x - 4, y + 4), 4: (x - 2, y - 7),
+                  5: (x + w + 3 + (2 if p.clap == 1 else 0) - (1 if p.hug else 0), y + 3)}[p.near_up]
+        ex, ey = (sx + hx) // 2 + (1 if p.near_up == 2 else 0), (y + hy) // 2 + (1 if p.near_up in (3, 4, 5) else 0)
         c.line(sx, y + 1, ex, ey, sleeve, thick)
         c.line(ex, ey, hx, hy, sleeve, 2)
         c.rect(sx, y + 1, 1, 2, shade(sleeve, 24))

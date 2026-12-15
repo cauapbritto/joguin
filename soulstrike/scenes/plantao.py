@@ -582,13 +582,22 @@ def tv_tenis_entrada(screen, ui, rect, t):
         tv_tenis(screen, ui, rect, t)
 
 
+def tv_tenis_cerimonia(screen, ui, rect, t):
+    """TÊNIS: a cerimônia do campeão (a taça lá no alto no tapete, do vídeo da própria cerimônia);
+    sem os vídeos, a entrada."""
+    from .. import tenis_cerimonia
+    if not tenis_cerimonia.draw_tv(screen, ui.assets, rect, t):
+        tv_tenis_entrada(screen, ui, rect, t)
+
+
 FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
            "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras, "tenis_super": tv_tenis_super,
-           "tenis_entrada": tv_tenis_entrada}
+           "tenis_entrada": tv_tenis_entrada, "tenis_cerimonia": tv_tenis_cerimonia}
 TV_TOPIC["tenis"] = "tenis"
 TV_TOPIC["tenis_quadras"] = "tenis"
 TV_TOPIC["tenis_super"] = "tenis"
 TV_TOPIC["tenis_entrada"] = "tenis"
+TV_TOPIC["tenis_cerimonia"] = "tenis"
 FOOTAGE.update(plantao_extra.FOOTAGE)                    # a edição extraordinária da 1.56.0
 TV_TOPIC.update(plantao_extra.TOPIC)
 

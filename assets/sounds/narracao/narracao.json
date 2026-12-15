@@ -11,6 +11,11 @@
    "dur": 0.714,
    "texto": "BOM JOGO!"
   },
+  "campeao": {
+   "file": "campeao.ogg",
+   "dur": 1.694,
+   "texto": "CAMPEÃO DO SOUL STRIKE OPEN..."
+  },
   "cara_coroa": {
    "file": "cara_coroa.ogg",
    "dur": 1.017,
@@ -151,6 +156,11 @@
    "dur": 0.844,
    "texto": "VELOCISTA!"
   },
+  "palmas": {
+   "file": "palmas.ogg",
+   "dur": 1.762,
+   "texto": "UMA SALVA DE PALMAS PARA..."
+  },
   "revanche": {
    "file": "revanche.ogg",
    "dur": 0.903,
@@ -160,6 +170,11 @@
    "file": "saque_de.ogg",
    "dur": 0.801,
    "texto": "SAQUE DE..."
+  },
+  "sorriam": {
+   "file": "sorriam.ogg",
+   "dur": 1.065,
+   "texto": "SORRIAM PARA A FOTO!"
   },
   "vestiario": {
    "file": "vestiario.ogg",

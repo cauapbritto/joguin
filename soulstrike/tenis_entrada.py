@@ -820,9 +820,9 @@ def _corrupted(f):
 
 
 # ── os tenistas por cima do vídeo ─────────────────────────────────────
-def actor_image(f, direction, kind, index, tick):
+def actor_image(f, direction, kind, index, tick, racket=True):
     """O tenista desenhado do jeito do jogo (aura, roupa da loja, raquete), em pé, no tamanho do mundo:
-    (imagem, ponto do pé dentro dela)."""
+    (imagem, ponto do pé dentro dela). Sem `racket`, de mãos livres (a taça da cerimônia)."""
     from . import skins, tenis_arte as arte
     from .fighter import draw_uniform
     img = f.sprites.pose(direction, kind, index)
@@ -843,6 +843,8 @@ def actor_image(f, direction, kind, index, tick):
         skins.draw_front(canvas, f.skin, rect, tick)
     if getattr(f, "uniform", False):
         draw_uniform(canvas, rect, direction)
+    if not racket:
+        return canvas, base
     spot = f.sprites.hand(direction, kind, index) if hasattr(f.sprites, "hand") else None
     if spot is None:
         side = {"direita": 1, "esquerda": -1}.get(direction, 1)
@@ -857,7 +859,7 @@ def actor_image(f, direction, kind, index, tick):
     return canvas, base
 
 
-def draw_actor(screen, cam, k, f, foot, direction, kind, index, tick, extra=None, tunnel=False):
+def draw_actor(screen, cam, k, f, foot, direction, kind, index, tick, extra=None, tunnel=False, racket=True):
     """Um tenista no vídeo: projeta o pé, escala pela distância e desenha com sombra (no túnel, escuro
     e com a luz de lá de fora no contorno; atrás da rede, a rede passa na frente)."""
     x, y = foot
@@ -891,7 +893,7 @@ def draw_actor(screen, cam, k, f, foot, direction, kind, index, tick, extra=None
         g = glow(color, min(size, 900))
         screen.blit(g, g.get_rect(center=(round(sx), round(sy - BODY * 0.55 * px))),
                     special_flags=pygame.BLEND_RGB_ADD)
-    img, base = actor_image(f, direction, kind, index, tick)
+    img, base = actor_image(f, direction, kind, index, tick, racket)
     w, h = max(1, round(img.get_width() * px)), max(1, round(img.get_height() * px))
     img = pygame.transform.scale(img, (w, h))
     bx, by = base[0] * px, base[1] * px

@@ -24,6 +24,7 @@ RACKET_ANGLES = {
     "vibra": (330, 0),
     "lamenta": (300,),
     "arremesso": (210,),
+    "joelhos": (350, 10),           # de joelhos na cerimônia: a raquete lá no alto
 }
 IDLE_ANGLE = 325                    # parado: cabeça para cima e um pouco para trás
 

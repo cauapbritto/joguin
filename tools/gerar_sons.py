@@ -384,6 +384,27 @@ def sport_effects():
         print("som", name)
 
 
+def cerimonia_effects():
+    """Sons da cerimônia do campeão no tênis (v1.72): o clique das câmeras da imprensa, o clique grande
+    da foto da capa e o canhão de papel picado (semente própria)."""
+    r = random.Random(72)
+    sons = {
+        # obturador: dois estalos curtos (a cortina abre e fecha) e um zumbido baixinho do motor
+        "obturador": mix(noise(0.012, 0.9, rng=r, curve=6, lowpass=0.85), noise(0.012, 0.65, rng=r, curve=6, lowpass=0.7),
+                         tone(2400, 0.05, "square", 0.08, curve=4), at=[0, 0.045, 0.01]),
+        # a foto da capa: o clique mais cheio e o flash carregando (um assobio que sobe)
+        "obturador_capa": mix(noise(0.02, 1.0, rng=r, curve=5, lowpass=0.8), noise(0.02, 0.75, rng=r, curve=5, lowpass=0.6),
+                              tone(90, 0.08, "sine", 0.5, slide=60, curve=4),
+                              tone(1800, 0.5, "sine", 0.12, slide=5200, attack=0.05, curve=1.2), at=[0, 0.07, 0, 0.12]),
+        # canhão de papel picado: o tum do ar comprimido e o papel chiando no ar
+        "canhao_confete": mix(tone(70, 0.25, "sine", 1.0, slide=38, curve=3), noise(0.08, 0.9, rng=r, curve=5, lowpass=0.5),
+                              sweep_noise(1.1, 0.6, 0.12, 0.35, rng=r, attack=0.05, curve=1.6), at=[0, 0, 0.05]),
+    }
+    for name, samples in sons.items():
+        save_wav(name, samples)
+        print("som", name)
+
+
 # ── músicas (chiptune) ─────────────────────────────────────
 NOTE = {n: i for i, n in enumerate(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"])}
 
@@ -442,3 +463,4 @@ if __name__ == "__main__":
     lag_effects()
     clinic_effects()
     pet_effects()
+    cerimonia_effects()

@@ -551,6 +551,9 @@ class CharSelectScene(_MenuScene):
             from ..tenis_entrada import LABELS as INTRO_LABELS
             rows.append(("ENTRADA", INTRO_LABELS.get(settings.get("tenis_entrada"), "COMPLETA"),
                          self._cycle_tennis_intro))
+            from ..tenis_cerimonia import LABELS as CEREMONY_LABELS
+            rows.append(("CERIMÔNIA", CEREMONY_LABELS.get(settings.get("tenis_cerimonia"), "COMPLETA"),
+                         self._cycle_tennis_ceremony))
             from ..tenis_narracao import LABELS as VOICE_LABELS
             rows.append(("NARRAÇÃO", VOICE_LABELS[bool(settings.get("tenis_narracao"))], self._toggle_tennis_voice))
         elif self.soccer and not self.basket:
@@ -587,6 +590,13 @@ class CharSelectScene(_MenuScene):
         cur = settings.get("tenis_entrada")
         i = MODES.index(cur) if cur in MODES else 0
         settings.change("tenis_entrada", MODES[(i + step) % len(MODES)])
+        self.sfx("click", 0.4)
+
+    def _cycle_tennis_ceremony(self, step=1):
+        from ..tenis_cerimonia import MODES
+        cur = settings.get("tenis_cerimonia")
+        i = MODES.index(cur) if cur in MODES else 0
+        settings.change("tenis_cerimonia", MODES[(i + step) % len(MODES)])
         self.sfx("click", 0.4)
 
     def _toggle_tennis_voice(self, step=1):

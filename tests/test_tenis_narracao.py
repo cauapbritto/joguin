@@ -278,11 +278,15 @@ class EntradaComVozTest(unittest.TestCase):
 
 
 class VencedorTest(unittest.TestCase):
+    """O fim sem a cerimônia do campeão (CERIMÔNIA DESLIGADA): a IARA anuncia e vem o resultado."""
     def setUp(self):
         self.old = settings.get("tenis_narracao")
+        self.old_cer = settings.get("tenis_cerimonia")
+        settings.change("tenis_cerimonia", "desligada")
 
     def tearDown(self):
         settings.change("tenis_narracao", self.old)
+        settings.change("tenis_cerimonia", self.old_cer)
 
     def fim(self, side):
         m, _ = partida()
@@ -335,14 +339,12 @@ class VencedorTest(unittest.TestCase):
 
 class OpcaoTest(unittest.TestCase):
     def test_regra_narracao_nas_opcoes_e_novidades(self):
-        from soulstrike import __version__
         from soulstrike import tenis as T
         from soulstrike.novidades import NEWS
         rows = {row[0]: row for row in T.rules_rows(None)}
         self.assertIn("tenis_narracao", rows)
         self.assertEqual(rows["tenis_narracao"][1], "NARRAÇÃO")
         self.assertIs(settings.DEFAULTS["tenis_narracao"], True)
-        self.assertEqual(__version__, "1.71.0")
         self.assertEqual([p["title"] for p in NEWS["1.71.0"]], ["A VOZ DA IARA NO TÊNIS", "O VENCEDOR NO ALTO-FALANTE"])
 
 
