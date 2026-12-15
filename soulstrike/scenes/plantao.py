@@ -495,9 +495,18 @@ def tv_mansao(screen, ui, rect, t):
     ui.text(screen, "47°C", theme.S, theme.EMBER, (rect.x + 40 + 20, rect.y + 46 + heat))
 
 
-def tv_tenis(screen, ui, rect, t):
+def tv_tenis_quadras(screen, ui, rect, t):
+    """TÊNIS: o mesmo rali passando pelas três quadras (saibro, grama e a Soul), uma a cada ida e volta."""
+    covers = ("tenis", "tenis_grama", "tenis_soul")
+    cover = covers[(t // 240) % len(covers)]
+    tv_tenis(screen, ui, rect, t, cover)
+    names = {"tenis": "SAIBRO", "tenis_grama": "GRAMA", "tenis_soul": "SOUL"}
+    ui.text(screen, names[cover], theme.S, theme.BRASS, (rect.right - 60, rect.y + 40))
+
+
+def tv_tenis(screen, ui, rect, t, cover="tenis"):
     """TÊNIS: rali na quadra de saibro, com o X no chão onde a bola vai quicar e a IARA de juíza."""
-    _cover(screen, ui, "tenis", rect)
+    _cover(screen, ui, cover, rect)
     net = rect.centerx
     for y in range(rect.y + 26, rect.bottom - 22, 6):             # a rede, vista de cima
         pygame.draw.line(screen, (40, 36, 44), (net - 3, y), (net + 3, y + 3))
@@ -534,9 +543,52 @@ def tv_tenis(screen, ui, rect, t):
         ui.text(screen, "DENTRO!", theme.S, (214, 236, 70), (rect.x + 90, rect.y + 40))
 
 
+def tv_tenis_super(screen, ui, rect, t):
+    """TÊNIS: os SUPERs passando um a um na quadra Soul, com o tenista, o nome, o que faz e o contra."""
+    from ..tenis_super import SUPERS
+    _cover(screen, ui, "tenis_soul", rect)
+    veil = pygame.Surface(rect.size, pygame.SRCALPHA)
+    veil.fill((8, 6, 14, 120))
+    screen.blit(veil, rect)
+    keys = list(SUPERS)
+    i, u = divmod(t, 150)                                       # um SUPER a cada 2,5 segundos
+    key = keys[i % len(keys)]
+    power = SUPERS[key]
+    cx, cy = rect.x + 110, rect.bottom - 40
+    glow = pygame.Surface((160, 160), pygame.SRCALPHA)
+    r = 50 + round(8 * math.sin(t * 0.15))
+    pygame.draw.circle(glow, (*power.color, 70), (80, 80), r)
+    screen.blit(glow, (cx - 80, cy - 120), special_flags=pygame.BLEND_ADD)
+    pose = ("golpe_dir", 1 if (u // 8) % 2 else 2) if u > 40 else ("parado", t // 6)
+    actor(screen, ui, key, cx, cy, "direita", *pose, k=3)
+    k = min(1.0, u / 10)
+    x = rect.x + 200 + round((1 - k) * 260)
+    ui.text(screen, "SUPER", theme.XS, theme.MUTED, (x, rect.y + 46), anchor="midleft")
+    ui.text(screen, power.name, theme.M, power.color, (x, rect.y + 70), anchor="midleft")
+    ui.paragraph(screen, power.desc, theme.XS, theme.BONE, (x, rect.y + 96), rect.right - x - 20, spacing=14)
+    if u > 50:
+        ui.text(screen, "CONTRA", theme.XS, theme.MUTED, (x, rect.y + 152), anchor="midleft")
+        ui.paragraph(screen, power.counter, theme.XS, theme.MOSS, (x, rect.y + 166), rect.right - x - 20, spacing=14)
+    for j in range(len(keys)):                                   # os 22, um pontinho para cada
+        dot = (rect.x + 200 + j * 12, rect.bottom - 22)
+        pygame.draw.circle(screen, power.color if j == i % len(keys) else (70, 64, 90), dot, 3)
+
+
+def tv_tenis_entrada(screen, ui, rect, t):
+    """TÊNIS: a entrada em quadra (o túnel do Hall da Fama e a saída no estádio cheio, do vídeo da
+    própria entrada); sem os vídeos, o rali de sempre."""
+    from .. import tenis_entrada
+    if not tenis_entrada.draw_tv(screen, ui.assets, rect, t):
+        tv_tenis(screen, ui, rect, t)
+
+
 FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
-           "tenis": tv_tenis}
+           "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras, "tenis_super": tv_tenis_super,
+           "tenis_entrada": tv_tenis_entrada}
 TV_TOPIC["tenis"] = "tenis"
+TV_TOPIC["tenis_quadras"] = "tenis"
+TV_TOPIC["tenis_super"] = "tenis"
+TV_TOPIC["tenis_entrada"] = "tenis"
 FOOTAGE.update(plantao_extra.FOOTAGE)                    # a edição extraordinária da 1.56.0
 TV_TOPIC.update(plantao_extra.TOPIC)
 

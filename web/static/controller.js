@@ -236,6 +236,8 @@
   // um pouco fora dele, e dá para deslizar o dedo de um botão para outro sem levantar.
   var btnZone = $("btn-zone");
   var ANGLES = { w: 180, nw: 132, n: 84, ww: 156, nn: 108 };
+  // tênis: 4 botões do mesmo tamanho em losango (embaixo, esquerda, direita e em cima)
+  var DIAMOND = { ds: [0, 1], dw: [-1, 0], de: [1, 0], dn: [0, -1] };
   var MAGNET = 26;        // px fora do botão que ainda contam como toque nele
   var KEEP = 40;          // deslizando: até onde o dedo pode sair do botão sem soltar
   var soccerMode = false;
@@ -265,11 +267,26 @@
       var oy = zr.height - pad - big / 2;
       var ring1 = big / 2 + mid / 2 + gap;
       var ring2 = ring1 + mid / 2 + small / 2 + gap * 0.6;
+      // losango: o maior botão que cabe (4 iguais, com o nome embaixo do de baixo), no canto do polegar
+      var dgap = clamp(vh * 0.04, 10, 18);
+      var dsize = clamp(Math.min(vh * 0.27, (zr.height - 2 * pad - 12 - Math.SQRT2 * dgap) / (1 + Math.SQRT2),
+                                 (zr.width - 2 * pad - Math.SQRT2 * dgap) / (1 + Math.SQRT2)), 56, 116);
+      var dr = (dsize + dgap) / Math.SQRT2;
+      var dx0 = zr.width - pad - dsize / 2 - dr;
+      var dy0 = zr.height - pad - 12 - dsize / 2 - dr;
       set.querySelectorAll(".pb").forEach(function (b) {
         var pos = b.dataset.pos;
         var size = pos === "main" ? big : (pos === "ww" || pos === "nn") ? small : mid;
         var x = ox, y = oy;
-        if (pos !== "main") {
+        if (DIAMOND[pos]) {
+          size = dsize;
+          x = dx0 + DIAMOND[pos][0] * dr;
+          y = dy0 + DIAMOND[pos][1] * dr;
+        } else if (pos === "dsup") {                     // tênis: o SUPER pequeno em cima e à esquerda
+          size = small * 0.9;
+          x = clamp(dx0 - 1.22 * dr, size / 2 + 4, zr.width - size / 2);
+          y = clamp(dy0 - 1.22 * dr, size / 2 + 4, zr.height - size / 2);
+        } else if (pos !== "main") {
           var a = ANGLES[pos] * Math.PI / 180;
           var r = (pos === "ww" || pos === "nn") ? ring2 : ring1;
           x = ox + Math.cos(a) * r;
@@ -504,20 +521,38 @@
     try { localStorage.setItem(HUD_PREFIX + hudName, JSON.stringify(hud)); } catch (e) { /* ignora */ }
   }
 
-  // TÊNIS: o mesmo arco do futebol com os nomes dos golpes (MARCAR e SUPER ficam escondidos)
-  var TENNIS_LABELS = { attack: "GOLPE", special: "BALÃO", dribble: "CURTA", dodge: "MERGULHO" };
-  function tennisPad(on) {
-    document.querySelectorAll(".soccer-only .pb").forEach(function (b) {
-      var name = TENNIS_LABELS[b.dataset.act];
-      if (name) {
-        if (!b.dataset.soccerLabel) b.dataset.soccerLabel = b.dataset.label || (b.querySelector(".pbl") || b).textContent;
-        b.dataset.label = on ? name : b.dataset.soccerLabel;
-        var lbl = b.querySelector(".pbl");
-        if (lbl) lbl.textContent = b.dataset.label;
-      } else {
-        b.classList.toggle("hidden", on);
-      }
-    });
+  // TÊNIS: o losango mostra a carga da CHAPADA (anel do GOLPE), o MERGULHO recarregando, a hora certa de
+  // bater (o GOLPE pulsa) e a vez de sacar (o GOLPE vira SACAR)
+  function renderTennis(me) {
+    var t = me.tennis || {};
+    var g = $("tn-golpe"), m = $("tn-mergulho");
+    var charge = t.charge || 0;
+    g.classList.toggle("charging", charge > 0);
+    g.classList.toggle("charged", charge >= 1);
+    g.classList.toggle("now", !!t.now && charge <= 0);
+    g.style.setProperty("--p", Math.min(1, charge).toFixed(2));
+    var name = charge >= 1 ? "SOLTE!" : t.serve ? "SACAR" : "GOLPE";
+    if (g.dataset.label !== name) {
+      g.dataset.label = name;
+      g.querySelector(".pbl").textContent = name;
+    }
+    var dive = t.dive || 0;
+    m.classList.toggle("cooling", dive > 0);
+    m.style.setProperty("--p", (1 - dive).toFixed(3));
+    // o SUPER: o anel é a barra (cheia = pronto); ligado, mostra o tempo que falta; TÊNIS LIMPO esconde
+    var s = $("tn-super");
+    var off = t.super === null || t.super === undefined;
+    s.classList.toggle("hidden", off);
+    if (off) return;
+    s.style.setProperty("--p", Math.min(1, t.super).toFixed(3));
+    s.classList.toggle("ready", !!t.ready);
+    s.classList.toggle("cooling", !t.ready && !t.on);
+    s.classList.toggle("active", !!t.on);
+    var sname = (t.name || "SUPER").toUpperCase();
+    if (s.dataset.label !== sname) {
+      s.dataset.label = sname;
+      s.querySelector(".pbl").textContent = sname;
+    }
   }
 
   function useHud(name) {
@@ -700,7 +735,11 @@
     var weapon = ch.weapons[me.weapon] || ch.weapons[0];
     var gun = ch.weapons.filter(function (w) { return !w.melee; })[0];
     var basket = mode === "soccer" && status && status.hud === "basket";
-    $("ability").innerHTML = basket
+    var tennisSel = mode === "soccer" && status && status.hud === "tennis";
+    $("ability").innerHTML = tennisSel
+      ? "<b>SUPER: " + (ch.tennis_power || "") + "</b>" + (ch.tennis_desc || "") +
+        (ch.tennis_counter ? "<br><b>CONTRA:</b>" + ch.tennis_counter : "")
+      : basket
       ? "<b>SUPER: " + (ch.basket_power || "") + "</b>" + (ch.basket_desc || "") +
         (ch.basket_passive ? "<br><b>SEMPRE:</b>" + ch.basket_passive : "")
       : mode === "soccer"
@@ -1547,17 +1586,16 @@
       show("pad");
       soccerMode = mode === "soccer";
       document.body.classList.toggle("soccer", soccerMode);
+      var tennis = soccerMode && status.hud === "tennis";
       document.querySelectorAll(".battle-only").forEach(function (e) { e.classList.toggle("on", mode !== "soccer" && mode !== "luta"); });
-      document.querySelectorAll(".soccer-only").forEach(function (e) { e.classList.toggle("on", mode === "soccer"); });
+      document.querySelectorAll(".soccer-only").forEach(function (e) { e.classList.toggle("on", mode === "soccer" && !tennis); });
+      document.querySelectorAll(".tennis-only").forEach(function (e) { e.classList.toggle("on", tennis); });
       document.querySelectorAll(".fight-only").forEach(function (e) { e.classList.toggle("on", mode === "luta"); });
       document.querySelectorAll(".campaign-only").forEach(function (e) { e.classList.toggle("hidden", mode !== "campaign"); });
-      useHud(status.hud || (soccerMode ? "soccer" : "battle"));
-      tennisPad(soccerMode && status.hud === "tennis");
+      // o tênis guarda o seu jeito à parte (até a v1.66 ele usava o arco do futebol com outro nome)
+      useHud(tennis ? "tennis_losango" : status.hud || (soccerMode ? "soccer" : "battle"));
       $("pad-hint").textContent = soccerMode ? "empurre até a borda para correr"
         : mode === "luta" ? "para trás defende, para baixo agacha" : "mova o analógico";
-      document.querySelectorAll(".battle-only").forEach(function (e) { e.classList.toggle("on", mode !== "soccer" && mode !== "luta"); });
-      document.querySelectorAll(".soccer-only").forEach(function (e) { e.classList.toggle("on", mode === "soccer"); });
-      document.querySelectorAll(".fight-only").forEach(function (e) { e.classList.toggle("on", mode === "luta"); });
       $("paused").classList.toggle("on", phase === "paused");
       var ch = roster[me.char];
       var sb = $("super-btn");
@@ -1571,6 +1609,7 @@
       sb.classList.toggle("ready", cd <= 0);
       renderAmmo(me, mode);
       renderFight(me, mode);
+      if (tennis) renderTennis(me);
       renderSouls(me);
       vibrateFor(me.buzz);
       if (me.vibracao !== undefined) gameVibrate = !!me.vibracao;
@@ -1599,6 +1638,7 @@
     } else if (phase === "story") {
       bind("wait-title", status.banner || "História");
       bind("wait-text", me.playing ? "Acompanhe a história na tela." : "");
+      vibrateFor(me.buzz);             // entrada do tênis: vibra quando o seu nome é chamado
     } else if (phase === "results") {
       bind("wait-title", status.banner || "Fim de jogo");
       bind("wait-text", me.playing ? "Escolha no jogo ou use os botões abaixo." : "");

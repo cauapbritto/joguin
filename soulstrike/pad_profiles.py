@@ -42,6 +42,8 @@ PRESETS = {
                  "lt": "sprint", "rt": "dodge"},
     },
 }
+# no tênis os 4 botões da frente ficam no losango do celular: A GOLPE, X BALÃO, B MERGULHO e Y CURTA
+TENNIS_SWAP = {"super": "dribble", "dribble": "super"}
 PRESET_ORDER = ("padrao", "gatilho", "canhoto", "meu")
 PRESET_LABELS = {"padrao": "PADRÃO", "gatilho": "CHUTE NO GATILHO", "canhoto": "CANHOTO", "meu": "MEU JEITO"}
 
@@ -126,7 +128,12 @@ def preset(name):
 
 
 def mapping(name, context):
-    """{botão: ação} deste controle no contexto ('luta' ou 'bola')."""
+    """{botão: ação} deste controle no contexto ('luta', 'bola' ou 'tenis').
+
+    O tênis usa o perfil dos esportes com o SUPER e o CONDUZIR COLADO trocados: no padrão o Y (em
+    cima no losango dos botões) vira a CURTA e o RB vira o SUPER."""
+    if context == "tenis":
+        return {b: TENNIS_SWAP.get(a, a) for b, a in mapping(name, "bola").items()}
     saved = _saved(name)
     p = preset(name)
     if p == "padrao":
@@ -186,4 +193,6 @@ def buttons_with(name, context, action):
 
 
 def context_of(layout):
+    if layout == "tennis":
+        return "tenis"
     return "bola" if layout == "soccer" else "luta"

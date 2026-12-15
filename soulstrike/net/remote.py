@@ -99,6 +99,7 @@ class SlotInfo:
         self.shop = None      # menu da banca aberto (MarketMenu.snapshot) ou None
         self.penalty = None   # pênaltis: {"role": "bate" / "defende" / "espera", "hero": nome} ou None
         self.hand = None      # arma na mão: {"name", "icon"} (o ATACAR do celular mostra o desenho e o nome)
+        self.tennis = None    # tênis: {"charge", "dive", "now", "serve"} (o losango do celular) ou None
         self.nick = None      # apelido mandado pelo app (a TV mostra no lugar de P1); sai junto com o celular
         self.reaction = None  # (índice em REACTIONS, instante) da última reação do app
         self.call = None      # (índice em CALLS, instante, número) da última frase para a equipe
@@ -466,13 +467,14 @@ class RemoteHub:
 
     def publish_slot(self, slot, **fields):
         """Atualiza o que o celular mostra: char, weapon, ready, team, cooldown, stamina, tired,
-        munição (ammo, mag, reload), options e choice (melhorias da campanha), souls (saldo) e shop (banca aberta)."""
+        munição (ammo, mag, reload), options e choice (melhorias da campanha), souls (saldo), shop (banca aberta)
+        e tennis (carga da CHAPADA, MERGULHO recarregando, hora do GOLPE e vez de sacar)."""
         with self._lock:
             info = self._slots[slot]
             for name, value in fields.items():
                 if name not in ("char", "weapon", "ready", "team", "cooldown", "stamina", "tired",
                                 "options", "choice", "ammo", "mag", "reload", "souls", "shop", "penalty",
-                                "energy", "emax", "ecost", "hand"):
+                                "energy", "emax", "ecost", "hand", "tennis"):
                     raise ValueError(name)
                 setattr(info, name, value)
 
@@ -539,6 +541,7 @@ class RemoteHub:
                     "shop": mine.shop if self._mode == "campaign" else None,
                     "penalty": mine.penalty if self._phase == "penalty" else None,
                     "hand": mine.hand,
+                    "tennis": mine.tennis if self.hud == "tennis" else None,
                     "nick": mine.nick,
                     "team_calls": slot in self._active and self._can_call(mine),
                     "calls": self._calls_for(slot, now),

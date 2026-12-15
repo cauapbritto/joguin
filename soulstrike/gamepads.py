@@ -12,6 +12,9 @@ Botões (nomes do Xbox; no PlayStation A = X, B = bola, X = quadrado, Y = triân
     RT      correr (futebol)                 LT      esquiva
     START   pausa                            BACK    voltar nos menus
     analógico esquerdo ou direcional: mover e navegar
+
+No tênis os botões da frente fazem um losango: A GOLPE, X BALÃO, B MERGULHO e Y CURTA (o SUPER vai
+para o RB).
 """
 import math
 import os
@@ -266,7 +269,7 @@ class Gamepads:
     def poll(self, layouts=None):
         """(segurados, apertados, analógicos) no mesmo formato do celular: 'p1_attack'...
 
-        layouts = {vaga: "battle" | "soccer"}: diz qual perfil do controle vale para cada jogador."""
+        layouts = {vaga: "battle" | "soccer" | "tennis"}: diz qual perfil do controle vale para cada jogador."""
         held, pressed, axes = set(), set(), {}
         for i, pad in enumerate(self.pads):
             slot = self.slot_of(i)
@@ -281,6 +284,13 @@ class Gamepads:
             if stick != (0.0, 0.0):
                 axes[slot] = stick
         return held, pressed, axes
+
+    def pad_of(self, slot):
+        """O controle desta vaga, ou None (joga no celular, no teclado ou é a CPU)."""
+        for i, pad in enumerate(self.pads):
+            if self.slot_of(i) == slot:
+                return pad
+        return None
 
     def rumble(self, slot, low, high, ms):
         for i, pad in enumerate(self.pads):

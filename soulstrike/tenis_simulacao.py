@@ -59,6 +59,8 @@ class JogadorSimulado:
         self._pressed.clear()
         self._held.clear()
         self.stick = (0.0, 0.0)
+        if m.caos.ready(me) and r.random() < 0.02:
+            self._pressed.add("super")              # barra cheia: a pessoa aperta o SUPER logo
         if m.state == "saque" and m.server is me and m.ball.held_by is me:
             if r.random() < 0.05:
                 self._pressed.add("attack")
@@ -127,22 +129,27 @@ class JogadorSimulado:
             self.stick = self._aim if self._shot == "golpe" else (0.0, self._aim[1])
 
 
-def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a=0, char_b=1):
-    """Joga `points` pontos (pessoa simulada no lado 0 contra a CPU) e devolve os números."""
+def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a=0, char_b=1,
+             quadra="quadra_saibro", limpo=True):
+    """Joga `points` pontos (pessoa simulada no lado 0 contra a CPU) na `quadra` e devolve os números.
+    As metas da assistência valem para o TÊNIS LIMPO (`limpo`); com os SUPERs ligados mede o caos."""
     from . import settings
     from .session import Session, SlotSetup
     from .tenis import TennisMatch
-    old = settings.get("tenis_assistencia"), settings.get("tenis_placar")
+    old = settings.get("tenis_assistencia"), settings.get("tenis_placar"), settings.get("tenis_limpo")
     settings.change("tenis_assistencia", assist)
     settings.change("tenis_placar", "relampago")
+    settings.change("tenis_limpo", limpo)
     random.seed(seed)
     try:
         game.session = Session("tenis1", [SlotSetup(1, char=char_a), SlotSetup(2, char=char_b, cpu=True)])
         game.session.difficulty = difficulty
+        game.session.map_key = quadra
         match = TennisMatch(game, game.session)
     finally:
         settings.change("tenis_assistencia", old[0])
         settings.change("tenis_placar", old[1])
+        settings.change("tenis_limpo", old[2])
     me = next(f for f in match.fighters if f.side == 0)
     cpu = next(f for f in match.fighters if f.side == 1)
     bot = JogadorSimulado(match, me, random.Random(seed))
@@ -162,6 +169,7 @@ def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a
     n = max(1, match.stats["pontos"])
     return {
         "assistencia": assist,
+        "quadra": quadra,
         "pontos": match.stats["pontos"],
         "bola_dentro": me.t_shots_in / max(1, cpu.t_shots_in + cpu.t_serves_in),
         "golpe_dentro": me.t_shots_in / max(1, me.t_shots),
@@ -171,17 +179,19 @@ def simulate(game, assist="alta", points=60, seed=1, difficulty="normal", char_a
         "cpu_dentro": cpu.t_shots_in / max(1, cpu.t_shots),
         "maior_rali": match.longest,
         "erros_no_vento": getattr(bot, "whiffs", 0),
+        "supers": (me.t_supers, cpu.t_supers),
     }
 
 
-def report(game, points=80, seeds=(1, 2, 3)):
-    """Tabela das 3 assistências (média de algumas sementes)."""
+def report(game, points=80, seeds=(1, 2, 3), quadra="quadra_saibro"):
+    """Tabela das 3 assistências numa quadra (média de algumas sementes)."""
     rows = []
     for assist in ASSIST_ORDER:
-        runs = [simulate(game, assist, points, seed) for seed in seeds]
+        runs = [simulate(game, assist, points, seed, quadra=quadra) for seed in seeds]
         avg = {k: sum(r[k] for r in runs) / len(runs) for k in ("bola_dentro", "golpe_dentro", "saque_dentro",
                                                                  "troca_media", "cpu_dentro")}
         avg["assistencia"] = assist
+        avg["quadra"] = quadra
         avg["maior_rali"] = max(r["maior_rali"] for r in runs)
         rows.append(avg)
     return rows

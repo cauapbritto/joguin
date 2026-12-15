@@ -29,7 +29,8 @@ MAX_PACKET = 4096
 DISCOVERY_MIN = 256       # tamanho mínimo da pergunta de descoberta (a resposta é menor que isso)
 PEER_SECONDS = 4.0        # sem pacote do app há esse tempo: para de mandar a vibração sozinha
 # campos do "me" que vão no pulso (mudam o tempo todo e não fazem o app buscar o status)
-FAST_ME = ("cooldown", "stamina", "tired", "ammo", "mag", "reload", "energy", "emax", "ecost", "souls", "buzz")
+FAST_ME = ("cooldown", "stamina", "tired", "ammo", "mag", "reload", "energy", "emax", "ecost", "souls", "buzz",
+           "tennis")
 
 start_error = None        # motivo de o canal rápido não ter aberto (o app usa só HTTP)
 _sock = None

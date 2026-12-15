@@ -21,6 +21,7 @@ from .. import config
 from ..data import CHARACTERS, roster_for_web
 from ..basket_powers import BASKET_POWERS
 from ..soccer_powers import SOCCER_POWERS
+from ..tenis_super import of as tennis_super
 from .remote import CALLS, REACTIONS, hub
 
 app = Flask(
@@ -218,6 +219,10 @@ def roster():
         entry["basket_power"] = basket.name
         entry["basket_desc"] = basket.description
         entry["basket_passive"] = basket.passive
+        tennis = tennis_super(stats.key)         # e no tênis, mais um (tenis_super)
+        entry["tennis_power"] = tennis.name
+        entry["tennis_desc"] = tennis.desc
+        entry["tennis_counter"] = tennis.counter
         if stats.soccer_only:                    # craque do futebol: passiva além do SUPER
             entry["soccer_passive"] = stats.ability_name
             entry["soccer_passive_desc"] = stats.ability_desc

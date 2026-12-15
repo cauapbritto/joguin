@@ -258,7 +258,11 @@ fun quando(ms: Long): String {
 
 /** Nome do modo como a TV mostra. */
 fun nomeDoModo(modo: String, hud: String = ""): String = when (modo) {
-    "soccer" -> if (hud == "basket") "BASQUETE" else "FUTEBOL"
+    "soccer" -> when (hud) {
+        "basket" -> "BASQUETE"
+        "tennis" -> "TÊNIS"
+        else -> "FUTEBOL"
+    }
     "campaign" -> "CAMPANHA"
     "luta" -> "LUTA"
     "battle" -> "DUELO"

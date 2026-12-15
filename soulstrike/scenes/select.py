@@ -448,6 +448,48 @@ class CharSelectScene(_MenuScene):
         self.court_index = (self.court_index + step) % len(self.basket_maps)
         self.sfx("click", 0.4)
 
+    # tênis: a quadra (saibro, grama, Soul ou aleatória) fica salva nas configurações
+    @property
+    def tennis_court(self):
+        from .. import tenis_quadras
+        cur = settings.get("tenis_quadra")
+        return cur if cur in tenis_quadras.CHOICES else tenis_quadras.SAIBRO.key
+
+    def _cycle_tennis_court(self, step=1):
+        from .. import tenis_quadras
+        choices = tenis_quadras.CHOICES
+        settings.change("tenis_quadra", choices[(choices.index(self.tennis_court) + step) % len(choices)])
+        self.sfx("click", 0.4)
+
+    def _tennis_court_label(self):
+        from .. import tenis_quadras
+        return tenis_quadras.label(self.tennis_court)
+
+    def _tennis_thumb(self, size):
+        """Miniatura da quadra escolhida; na ALEATÓRIA, as três em fatias com um ponto de interrogação."""
+        from .. import tenis_quadras
+        key = self.tennis_court
+        if key in tenis_quadras.QUADRAS:
+            return self.game.thumbnail(MAPS_BY_KEY[key], size)
+        cache = self.__dict__.setdefault("_random_thumbs", {})
+        if size not in cache:
+            w, h = size
+            img = pygame.Surface(size)
+            n = len(tenis_quadras.ORDER)
+            for i, k in enumerate(tenis_quadras.ORDER):
+                part = self.game.thumbnail(MAPS_BY_KEY[k], size)
+                x0, x1 = w * i // n, w * (i + 1) // n
+                img.blit(part, (x0, 0), (x0, 0, x1 - x0, h))
+                if i:
+                    img.fill((20, 18, 26), (x0 - 1, 0, 2, h))
+            veil = pygame.Surface(size, pygame.SRCALPHA)
+            veil.fill((0, 0, 0, 90))
+            img.blit(veil, (0, 0))
+            q = self.game.assets.text("?", 48, theme.BRASS)
+            img.blit(q, q.get_rect(center=(w // 2, h // 2)))
+            cache[size] = img
+        return cache[size]
+
     @property
     def pitch_key(self):
         return self.soccer_maps[self.pitch_index]
@@ -500,9 +542,17 @@ class CharSelectScene(_MenuScene):
         if self.tennis:
             from ..tenis import TENNIS_ASSIST
             from ..tenis_placar import LENGTH_LABELS
+            rows.insert(0, ("QUADRA", self._tennis_court_label(), self._cycle_tennis_court))
             rows.append(("PLACAR", LENGTH_LABELS[settings.get("tenis_placar")], self._cycle_tennis_length))
             rows.append(("ASSISTÊNCIA", TENNIS_ASSIST[settings.get("tenis_assistencia")].label,
                          self._cycle_tennis_assist))
+            from ..tenis import CLEAN_LABELS
+            rows.append(("SUPERS", CLEAN_LABELS[bool(settings.get("tenis_limpo"))], self._toggle_tennis_clean))
+            from ..tenis_entrada import LABELS as INTRO_LABELS
+            rows.append(("ENTRADA", INTRO_LABELS.get(settings.get("tenis_entrada"), "COMPLETA"),
+                         self._cycle_tennis_intro))
+            from ..tenis_narracao import LABELS as VOICE_LABELS
+            rows.append(("NARRAÇÃO", VOICE_LABELS[bool(settings.get("tenis_narracao"))], self._toggle_tennis_voice))
         elif self.soccer and not self.basket:
             rows.append(("ASSISTÊNCIA", ASSIST_LEVELS[s.assist].label, self._cycle_assist))
             if len(self.soccer_maps) > 1 and s.mode in ("soccer1", "soccer2"):
@@ -530,6 +580,21 @@ class CharSelectScene(_MenuScene):
         cur = settings.get("tenis_assistencia")
         i = ASSIST_ORDER.index(cur) if cur in ASSIST_ORDER else 0
         settings.change("tenis_assistencia", ASSIST_ORDER[(i + step) % len(ASSIST_ORDER)])
+        self.sfx("click", 0.4)
+
+    def _cycle_tennis_intro(self, step=1):
+        from ..tenis_entrada import MODES
+        cur = settings.get("tenis_entrada")
+        i = MODES.index(cur) if cur in MODES else 0
+        settings.change("tenis_entrada", MODES[(i + step) % len(MODES)])
+        self.sfx("click", 0.4)
+
+    def _toggle_tennis_voice(self, step=1):
+        settings.change("tenis_narracao", not settings.get("tenis_narracao"))
+        self.sfx("click", 0.4)
+
+    def _toggle_tennis_clean(self, step=1):
+        settings.change("tenis_limpo", not settings.get("tenis_limpo"))
         self.sfx("click", 0.4)
 
     def _toggle_uniform(self, step=1):
@@ -606,6 +671,8 @@ class CharSelectScene(_MenuScene):
                 self._cycle_court(-1)
             elif self.tennis and event.key == pygame.K_TAB:
                 self._cycle_tennis_assist(1)
+            elif self.tennis and event.key in (pygame.K_RIGHTBRACKET, pygame.K_LEFTBRACKET):
+                self._cycle_tennis_court(1 if event.key == pygame.K_RIGHTBRACKET else -1)
             elif self.soccer and event.key == pygame.K_TAB:
                 self._cycle_assist(1)
             elif self.campaign and event.key == pygame.K_TAB:
@@ -647,8 +714,8 @@ class CharSelectScene(_MenuScene):
                     else:
                         self._confirm(card)
                     return
-            if self.basket and pos[1] < 70 and pos[0] > config.SCREEN_W - 320:
-                self._cycle_court(1)                   # clique no nome da quadra
+            if (self.basket or self.tennis) and pos[1] < 70 and pos[0] > config.SCREEN_W - 320:
+                (self._cycle_court if self.basket else self._cycle_tennis_court)(1)     # clique no nome da quadra
                 return
             if self.soccer and len(self.cards) == 2:
                 for step, r in zip((-1, 1), self.assist_arrows):
@@ -692,6 +759,8 @@ class CharSelectScene(_MenuScene):
                 self._change_char(card, 1)
             if inp.pressed("weapon") and self.basket:
                 self._cycle_court(1)                   # no controle/celular: o botão de arma troca a quadra
+            if inp.pressed("weapon") and self.tennis:
+                self._cycle_tennis_court(1)
             if inp.pressed("weapon") and not self.soccer and not self.luta:
                 card.setup.weapon = 1 - card.setup.weapon
                 self.sfx("select", 0.3)
@@ -709,8 +778,12 @@ class CharSelectScene(_MenuScene):
                     self.game.change(start_campaign(self.game))
                     return
                 session = self.game.session
-                session.map_key = (self.court_key if session.basket else "quadra_saibro" if session.tennis else
-                                   self.pitch_key if self.soccer else self.map_key)
+                if session.tennis:                      # ALEATÓRIA: sorteia agora
+                    from .. import tenis_quadras
+                    session.map_key = tenis_quadras.choose(self.tennis_court)
+                else:
+                    session.map_key = (self.court_key if session.basket else
+                                       self.pitch_key if self.soccer else self.map_key)
                 session.weapon_pick = self._weapon_pick_mode and settings.get("armas_por_round")
                 if settings.get("futebol_partida") in config.SOCCER_LENGTHS:
                     session.soccer_length = settings.get("futebol_partida")
@@ -735,6 +808,9 @@ class CharSelectScene(_MenuScene):
                      (config.SCREEN_W - 64, 40), anchor="midright")
         if self.basket:
             self.ui.text(screen, "QUADRA: " + MAPS_BY_KEY[self.court_key].name.upper(), theme.XS, theme.BRASS,
+                         (config.SCREEN_W - 64, 56), anchor="midright")
+        elif self.tennis:
+            self.ui.text(screen, "QUADRA: " + self._tennis_court_label(), theme.XS, theme.BRASS,
                          (config.SCREEN_W - 64, 56), anchor="midright")
         self._draw_roster(screen)
         for card, rect in zip(self.cards, self.card_rects):
@@ -764,6 +840,7 @@ class CharSelectScene(_MenuScene):
             elif self.tennis:
                 from ..tenis import TENNIS_ASSIST
                 items.insert(0, ("TAB", "ASSISTÊNCIA: " + TENNIS_ASSIST[settings.get("tenis_assistencia")].label))
+                items.insert(0, ("[ ]", "QUADRA: " + self._tennis_court_label()))
             else:
                 items.insert(0, ("TAB", "ASSISTÊNCIA: " + ASSIST_LEVELS[self.game.session.assist].label))
             if self._weapon_pick_mode:
@@ -843,9 +920,14 @@ class CharSelectScene(_MenuScene):
     def _card_blocks(self, stats):
         """Os textos do cartão abaixo das barras: [(título, cor, descrição)]."""
         if self.tennis:
-            return [("TÊNIS: GOLPE NO TEMPO", theme.BRASS,
-                     "GOLPE (segure e solte: CHAPADA), BALÃO no PASSE, CURTA no COLADO e MERGULHO no CORTE. "
-                     "O SUPER de cada um vem numa próxima etapa.")]
+            if settings.get("tenis_limpo"):
+                return [("TÊNIS LIMPO", theme.BRASS,
+                         "Sem SUPERs, sem raquete em fogo e sem rali quente: só o golpe no tempo. GOLPE (segure "
+                         "e solte: CHAPADA), BALÃO, CURTA e MERGULHO.")]
+            from ..tenis_super import of as tennis_super
+            power = tennis_super(stats.key)
+            return [("SUPER: " + power.name, theme.BRASS, power.desc),
+                    ("CONTRA:", theme.MOSS, power.counter)]
         if self.soccer:
             basket = self.game.session.basket
             power = (BASKET_POWERS if basket else SOCCER_POWERS)[stats.key]
@@ -1041,10 +1123,14 @@ class CharSelectScene(_MenuScene):
             return
         if self.soccer:
             ui.panel(screen, c, fill=theme.INK_2)
-            if self.tennis:                              # tênis: a quadra de saibro e o placar
+            if self.tennis:                              # tênis: a quadra escolhida e o placar
                 from ..tenis_placar import LENGTH_LABELS
                 ui.text(screen, "QUADRA", theme.S, theme.BONE, (c.centerx, c.y + 30))
-                thumb = self.game.thumbnail(MAPS_BY_KEY["quadra_saibro"], (220, 124))
+                thumb = self._tennis_thumb((220, 124)).copy()
+                tag = self.assets.text(self._tennis_court_label(), theme.XS, theme.BRASS)
+                box = tag.get_rect(midbottom=(thumb.get_width() // 2, thumb.get_height() - 4)).inflate(10, 4)
+                thumb.fill((14, 12, 20), box)
+                thumb.blit(tag, tag.get_rect(center=box.center))
                 rule = "PLACAR " + LENGTH_LABELS[settings.get("tenis_placar")].split(" (")[0]
             elif self.basket:                            # basquete: a quadra escolhida e a regra dele
                 ui.text(screen, "QUADRA", theme.S, theme.BONE, (c.centerx, c.y + 30))
@@ -1061,7 +1147,9 @@ class CharSelectScene(_MenuScene):
             ui.text(screen, rule, theme.XS, theme.BRASS, (c.centerx, c.y + 188))
             if self.tennis:
                 from ..tenis import TENNIS_ASSIST
-                tip = "O X no chão mostra onde a bola vai quicar. Balão vence quem sobe à rede."
+                tip = ("O X no chão mostra onde a bola vai quicar. Balão vence quem sobe à rede."
+                       if settings.get("tenis_limpo") else
+                       "Golpe perfeito, winner e ace enchem a barra. Cheia: SUPER (RB, Q ou o botão do celular).")
                 assist = TENNIS_ASSIST[settings.get("tenis_assistencia")].label
             else:
                 tip = "Cada personagem tem um poder próprio no botão SUPER."

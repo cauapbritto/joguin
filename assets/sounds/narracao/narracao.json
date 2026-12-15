@@ -1,0 +1,175 @@
+{
+ "voz": "IARA: Chatterbox Multilingual pt-BR (MIT), voz-base Kokoro pf_dora (Apache-2.0)",
+ "clips": {
+  "bemvindos": {
+   "file": "bemvindos.ogg",
+   "dur": 3.715,
+   "texto": "SENHORAS E SENHORES... BEM-VINDOS AO SOUL STRIKE OPEN!"
+  },
+  "bom_jogo": {
+   "file": "bom_jogo.ogg",
+   "dur": 0.714,
+   "texto": "BOM JOGO!"
+  },
+  "cara_coroa": {
+   "file": "cara_coroa.ogg",
+   "dur": 1.017,
+   "texto": "CARA OU COROA?"
+  },
+  "deu_cara": {
+   "file": "deu_cara.ogg",
+   "dur": 0.695,
+   "texto": "DEU CARA!"
+  },
+  "deu_coroa": {
+   "file": "deu_coroa.ogg",
+   "dur": 0.714,
+   "texto": "DEU COROA!"
+  },
+  "fim_partida": {
+   "file": "fim_partida.ogg",
+   "dur": 0.866,
+   "texto": "FIM DE PARTIDA!"
+  },
+  "lado_azul": {
+   "file": "lado_azul.ogg",
+   "dur": 0.866,
+   "texto": "DO LADO AZUL..."
+  },
+  "lado_vermelho": {
+   "file": "lado_vermelho.ogg",
+   "dur": 1.021,
+   "texto": "DO LADO VERMELHO..."
+  },
+  "nome_albeguinio": {
+   "file": "nome_albeguinio.ogg",
+   "dur": 0.971,
+   "texto": "ALBEGUINIO!"
+  },
+  "nome_albeguinio_corrompido": {
+   "file": "nome_albeguinio_corrompido.ogg",
+   "dur": 1.572,
+   "texto": "ALBEGUINIO CORROMPIDO!"
+  },
+  "nome_aryel": {
+   "file": "nome_aryel.ogg",
+   "dur": 0.727,
+   "texto": "ARYEL!"
+  },
+  "nome_aryel_corrompido": {
+   "file": "nome_aryel_corrompido.ogg",
+   "dur": 1.254,
+   "texto": "ARYEL CORROMPIDO!"
+  },
+  "nome_atirador": {
+   "file": "nome_atirador.ogg",
+   "dur": 0.726,
+   "texto": "ATIRADOR!"
+  },
+  "nome_borba": {
+   "file": "nome_borba.ogg",
+   "dur": 1.144,
+   "texto": "BORBA JR!"
+  },
+  "nome_borba_corrompido": {
+   "file": "nome_borba_corrompido.ogg",
+   "dur": 1.62,
+   "texto": "BORBA JR CORROMPIDO!"
+  },
+  "nome_cauanzera": {
+   "file": "nome_cauanzera.ogg",
+   "dur": 0.979,
+   "texto": "CAUANZERA!"
+  },
+  "nome_cauanzera_corrompido": {
+   "file": "nome_cauanzera_corrompido.ogg",
+   "dur": 1.683,
+   "texto": "CAUANZERA CORROMPIDO!"
+  },
+  "nome_faisca": {
+   "file": "nome_faisca.ogg",
+   "dur": 0.638,
+   "texto": "FAÍSCA!"
+  },
+  "nome_fantasma": {
+   "file": "nome_fantasma.ogg",
+   "dur": 0.829,
+   "texto": "FANTASMA!"
+  },
+  "nome_geada": {
+   "file": "nome_geada.ogg",
+   "dur": 0.896,
+   "texto": "GEADA!"
+  },
+  "nome_ginga": {
+   "file": "nome_ginga.ogg",
+   "dur": 0.711,
+   "texto": "GINGA!"
+  },
+  "nome_guerreiro": {
+   "file": "nome_guerreiro.ogg",
+   "dur": 0.762,
+   "texto": "GUERREIRO!"
+  },
+  "nome_matador": {
+   "file": "nome_matador.ogg",
+   "dur": 0.825,
+   "texto": "MATADOR!"
+  },
+  "nome_ninja": {
+   "file": "nome_ninja.ogg",
+   "dur": 0.84,
+   "texto": "NINJA!"
+  },
+  "nome_paredao": {
+   "file": "nome_paredao.ogg",
+   "dur": 0.651,
+   "texto": "PAREDÃO!"
+  },
+  "nome_pirata": {
+   "file": "nome_pirata.ogg",
+   "dur": 0.615,
+   "texto": "PIRATA!"
+  },
+  "nome_tanque": {
+   "file": "nome_tanque.ogg",
+   "dur": 0.571,
+   "texto": "TANQUE!"
+  },
+  "nome_tita": {
+   "file": "nome_tita.ogg",
+   "dur": 0.688,
+   "texto": "TITÃ!"
+  },
+  "nome_trovao": {
+   "file": "nome_trovao.ogg",
+   "dur": 0.641,
+   "texto": "TROVÃO!"
+  },
+  "nome_velocista": {
+   "file": "nome_velocista.ogg",
+   "dur": 0.844,
+   "texto": "VELOCISTA!"
+  },
+  "revanche": {
+   "file": "revanche.ogg",
+   "dur": 0.903,
+   "texto": "TEMOS REVANCHE!"
+  },
+  "saque_de": {
+   "file": "saque_de.ogg",
+   "dur": 0.801,
+   "texto": "SAQUE DE..."
+  },
+  "vestiario": {
+   "file": "vestiario.ogg",
+   "dur": 1.911,
+   "texto": "ATENÇÃO, JOGADORES... À QUADRA!"
+  },
+  "vitoria_de": {
+   "file": "vitoria_de.ogg",
+   "dur": 0.875,
+   "texto": "VITÓRIA DE..."
+  }
+ }
+}

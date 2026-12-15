@@ -12,6 +12,97 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.71.0": [
+        {"title": "A VOZ DA IARA NO TÊNIS", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "Agora a IARA fala no alto-falante do estádio: chama do vestiário, dá as boas-vindas ao Soul Strike Open e apresenta cada lado pelo nome.",
+            "A torcida abaixa enquanto ela fala e explode quando ela termina. A legenda continua, para quem joga sem som.",
+            "Na moeda ela pergunta CARA OU COROA e anuncia quem saca. Na revanche da mesma dupla, ela avisa: TEMOS REVANCHE!",
+        ]},
+        {"title": "O VENCEDOR NO ALTO-FALANTE", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "No fim da partida: FIM DE PARTIDA! VITÓRIA DE... e o nome de quem ganhou, com a torcida de pé.",
+            "OK corta a fala e passa o plano; START pula a entrada e cala a IARA.",
+            "Nas regras do tênis, NARRAÇÃO: LIGADA ou DESLIGADA (aí fica só a legenda, como antes).",
+        ]},
+    ],
+    "1.70.0": [
+        {"title": "ENTRADA EM QUADRA NO TÊNIS", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "Antes do 1º saque, os dois saem do vestiário, passam pelo túnel do Hall da Fama e entram num estádio lotado, em 3D.",
+            "A IARA chama cada um com a faixa de TV: o nome, o SUPER e o contra. Corrompido entra sob vaia.",
+            "Cada quadra tem o seu estádio: o saibro de dia, a grama de branco e a quadra Soul à noite, de neon.",
+        ]},
+        {"title": "A MOEDA DA IARA", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "Na rede, a IARA joga a moeda: CARA, saca o do lado azul; COROA, o do vermelho. Antes o P1 sempre sacava primeiro.",
+            "Depois a câmera sobe até virar a câmera do jogo, e cada um vai para o seu lado. TEMPO!",
+            "No celular aparece ENTRANDO NA QUADRA, e ele vibra quando a IARA chama o seu nome.",
+        ]},
+        {"title": "PULAR, ENCURTAR OU DESLIGAR", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "ATACAR ou OK avança um plano e START pula tudo (no celular, AVANÇAR e PULAR).",
+            "Na revanche da mesma dupla a entrada é CURTA: só a moeda e a subida da câmera.",
+            "Nas regras do tênis, ENTRADA: COMPLETA, CURTA ou DESLIGADA (aí o P1 saca primeiro, como antes).",
+        ]},
+    ],
+    "1.69.0": [
+        {"title": "OS SUPERS DO TÊNIS", "scene": "modos", "tv": "tenis_super", "lines": [
+            "Cada um dos 22 tem um SUPER só do tênis. A barra embaixo do nome, no placar, enche com golpe perfeito, winner e ace.",
+            "Cheia, aperte o SUPER: RB no controle, Q (ou U) no teclado ou o botão pequeno em cima do losango do celular.",
+            "Uns ficam armados para o próximo golpe (CORTE DE ESPADA, MIRA LASER, BOLA FANTASMA), outros valem uns segundos (GIGANTE, CHÃO CONGELADO, PAREDÃO NA REDE).",
+            "SOMBRA, GANCHO e SMASH VOADOR disparam sozinhos na hora certa. A CPU usa também.",
+        ]},
+        {"title": "TODO SUPER TEM CONTRA", "scene": "modos", "tv": "tenis_super", "lines": [
+            "Voleio antes do quique quebra o CORTE, o GRAU e a BOMBA. Deixar quicar descarrega a BOLA ELÉTRICA.",
+            "Balão passa por cima do GIGANTE e do PAREDÃO. Mergulho anula o CANHÃO. Na CANETA, olhe a sombra e não o X.",
+            "No VÍRUS a bola vira duas: a de verdade tem sombra. O contra de cada um aparece no cartão da escolha.",
+        ]},
+        {"title": "RAQUETE EM FOGO E RALI QUENTE", "scene": "modos", "tv": "tenis_super", "lines": [
+            "Ganhou 3 pontos seguidos? A raquete pega fogo e a bola sai mais rápida até você perder um ponto.",
+            "Do 10º golpe do ponto em diante é RALI QUENTE: a bola brilha e acelera a cada golpe.",
+            "Quer só o golpe no tempo? Nas regras, SUPERS: TÊNIS LIMPO desliga os três.",
+        ]},
+    ],
+    "1.68.0": [
+        {"title": "TÊNIS NA GRAMA E NA QUADRA SOUL", "scene": "modos", "tv": "tenis_quadras", "lines": [
+            "Duas quadras novas no tênis. Escolha na tela dos personagens: SAIBRO, GRAMA, SOUL ou ALEATÓRIA.",
+            "Na grama a bola corre rápida e baixa, o mergulho escorrega mais longe e o fundo vai ficando gasto onde vocês pisam.",
+            "A torcida da grama vem de roupa clara e chapéu de sol. Sem marca no chão, o olho da IARA mostra o rastro da bola e o ponto exato do quique.",
+        ]},
+        {"title": "A NOITE DA QUADRA SOUL", "scene": "modos", "tv": "tenis_quadras", "lines": [
+            "A arena roxa do basquete virou quadra de tênis, à noite, com holofotes e um telão grande.",
+            "A linha acende onde a bola quica, e a chapada e o smash pegam fogo.",
+            "A torcida balança bastões luminosos, e no olho da IARA a linha neon pisca verde (DENTRO) ou vermelha (FORA).",
+        ]},
+    ],
+    "1.67.0": [
+        {"title": "CONTROLE DO TÊNIS EM LOSANGO", "scene": "controle", "tv": "tenis", "lines": [
+            "No celular e no app, o tênis ganhou 4 botões grandes do mesmo tamanho, em losango, nas cores do controle.",
+            "GOLPE embaixo (verde), BALÃO à esquerda (azul), MERGULHO à direita (vermelho) e CURTA em cima (amarelo).",
+            "O GOLPE pulsa na hora de bater e vira SACAR na sua vez. Segurando, o anel enche: com a CHAPADA carregada ele diz SOLTE!",
+            "O MERGULHO fica cinza enquanto recarrega.",
+        ]},
+        {"title": "LOSANGO NO CONTROLE E NA TV", "scene": "controle", "tv": "tenis", "lines": [
+            "No controle, os botões da frente fazem o mesmo losango: A GOLPE, X BALÃO, B MERGULHO e Y CURTA. O SUPER foi para o RB.",
+            "Nos primeiros pontos, a TV mostra o losango de cada jogador com os botões do aparelho dele.",
+            "Vale para teclado, Xbox, PlayStation, Nintendo e celular.",
+        ]},
+    ],
+    "1.66.0": [
+        {"title": "ESTÁDIO VIVO NO TÊNIS", "scene": "modos", "tv": "tenis", "lines": [
+            "Torcida nova, desenhada como os heróis, que vira a cabeça atrás da bola como no tênis de verdade.",
+            "Aplauso no ponto, todo mundo de pé no game, mão na cabeça com a bola raspando a linha e OLA no rali longo.",
+            "Cada lado torce para um: camisas e bandeirinhas na cor do time e a faixa VAI GEADA! na arquibancada.",
+            "Os heróis que não estão jogando assistem da grade, com o gato, o cachorro e o papagaio.",
+        ]},
+        {"title": "GANDULAS, JUÍZES E FOTÓGRAFOS", "scene": "modos", "tv": "tenis", "lines": [
+            "Depois do ponto, um gandula corre, pega a bola e volta para o lugar dele.",
+            "A bola do saque vem do gandula do fundo, em arco, até a mão de quem saca. Com pressa? Aperte o GOLPE e ela chega na hora.",
+            "Os juízes de linha levantam o braço no FORA, e os fotógrafos disparam o flash no ace e no game.",
+        ]},
+    ],
+    "1.65.1": [
+        {"title": "PLACAR NA CÂMERA LENTA", "scene": "modos", "tv": "tenis", "lines": [
+            "Na câmera lenta do tênis, as faixas de cinema escondiam a linha do P1 no placar. Agora o placar aparece inteiro.",
+            "A caixa da IARA com o FORA ou o DENTRO também fica por cima das faixas.",
+        ]},
+    ],
     "1.65.0": [
         {"title": "TÊNIS COM CARA DE TORNEIO", "scene": "modos", "tv": "tenis", "lines": [
             "Golpes de verdade para todo mundo: saque com troféu, direita, esquerda de duas mãos, voleio, smash e balão.",

@@ -387,6 +387,8 @@ COVER_SCENES = {
     "basket2": ("quadra_soul", 0.5, 0.5, (200, 150, 255), "alma"),
     "treino_basquete": ("quadra_cuiabrasa", 0.5, 0.5, (255, 210, 140), None),
     "tenis1": ("quadra_saibro", 0.36, 0.5, (255, 230, 180), None),
+    "tenis_grama": ("quadra_grama", 0.36, 0.5, (255, 250, 220), None),
+    "tenis_soul": ("quadra_tenis_soul", 0.36, 0.5, (200, 150, 255), "alma"),
 }
 _COVER_CACHE = {}
 _PARTICLE_COLORS = {"vagalume": (200, 255, 140), "brasa": (255, 170, 80), "pixel": (120, 200, 255),
@@ -411,7 +413,7 @@ def _map_floor(assets, key):
         _basket_court(surf, cfg.floor)
         return surf
     if key in TENNIS_MAPS:
-        _tennis_court(surf, cfg.floor)
+        _tennis_court(surf, cfg.floor, key)
         return surf
     return None
 

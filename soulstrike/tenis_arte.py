@@ -1,15 +1,15 @@
-"""Arte da quadra de tênis: raquete em pixel art, arquibancada, telão, cadeira da IARA, gandulas, rede,
-marca do quique, faixas da câmera lenta e a lupa do olho da IARA.
+"""Arte da quadra de tênis: raquete em pixel art, telão, cadeira da IARA, rede, marca do quique, faixas
+da câmera lenta e a lupa do olho da IARA (a torcida, os gandulas, os juízes de linha e os fotógrafos
+ficam em tenis_estadio.py).
 
-Só desenho: as regras ficam em tenis.py. As superfícies que não mudam (torcida, raquete de cada cor)
+Só desenho: as regras ficam em tenis.py. As superfícies que não mudam (raquete de cada cor, marca)
 são montadas uma vez e guardadas.
 """
 import math
-import random
 
 import pygame
 
-from . import theme
+from . import pad_art, theme
 
 # ângulo da raquete (graus: 0 = cabeça para cima, 90 = para a frente, 180 = para baixo, 270 = para trás)
 # em cada quadro das poses do tênis. Entre um quadro e outro a raquete gira pelo caminho mais curto,
@@ -27,18 +27,11 @@ RACKET_ANGLES = {
 }
 IDLE_ANGLE = 325                    # parado: cabeça para cima e um pouco para trás
 
-CROWD_SHIRTS = ((48, 100, 220), (212, 54, 50), (236, 188, 62), (90, 170, 100), (236, 236, 226), (150, 90, 200),
-                (60, 60, 70), (240, 140, 60))
-CROWD_SKINS = ((232, 190, 150), (196, 140, 100), (150, 100, 70), (110, 72, 50), (240, 206, 170))
-CROWD_HAIRS = ((30, 26, 30), (80, 50, 30), (200, 160, 80), (140, 60, 40), (60, 60, 70))
-STANDS_H = 88                        # altura da arquibancada (em cima e embaixo da quadra)
 IARA_BLUE = (110, 230, 255)
 MARK_SIZE = (20, 8)                  # marca do quique no saibro (encostou na linha = dentro)
 
 _RACKETS = {}
-_CROWD = {}
 _MARK = {}
-_KIDS = {}
 
 
 # ── raquete ─────────────────────────────────────────────────────────
@@ -86,6 +79,22 @@ def draw_racket(surf, color, hand, angle, scale=1.0):
     surf.blit(img, img.get_rect(center=(round(hand[0] - grip.x), round(hand[1] - grip.y))))
 
 
+FIRE = ((255, 240, 150), (255, 190, 60), (255, 110, 30), (200, 50, 20))
+
+
+def draw_racket_fire(surf, head, scale, tick):
+    """Raquete em fogo: línguas de chama subindo da cabeça da raquete, piscando."""
+    hx, hy = head
+    for i in range(6):
+        phase = (tick * 0.35 + i * 1.7) % 6.0
+        up = phase * 4 * scale
+        x = hx + math.sin(tick * 0.4 + i * 2.1) * 7 * scale
+        r = max(1, round((7 - phase) * scale * 0.9))
+        color = FIRE[min(len(FIRE) - 1, int(phase * 0.7))]
+        pygame.draw.circle(surf, color, (round(x), round(hy - up)), r)
+    pygame.draw.circle(surf, FIRE[0], (round(hx), round(hy)), max(2, round(4 * scale)))
+
+
 def draw_swing_trail(surf, hand, angles, scale, hot=False):
     """Rastro da cabeça da raquete nos últimos quadros (fogo na chapada e no smash)."""
     if len(angles) < 2:
@@ -105,58 +114,6 @@ def angle_step(current, target, k=0.6):
     """Gira `current` em direção a `target` pelo caminho mais curto (graus)."""
     d = (target - current + 180) % 360 - 180
     return (current + d * k) % 360
-
-
-# ── arquibancada ────────────────────────────────────────────────────
-def _crowd(width, top, phase):
-    """Arquibancada (3 degraus de gente e as placas de propaganda): `phase` 0 parada, 1 e 2 pulando."""
-    key = (width, top, phase)
-    surf = _CROWD.get(key)
-    if surf is not None:
-        return surf
-    surf = pygame.Surface((width, STANDS_H + 12), pygame.SRCALPHA)
-    rng = random.Random(5 if top else 9)
-    oy = 0 if top else 12                         # a placa fica do lado da quadra
-    surf.fill((40, 38, 48), (0, oy, width, STANDS_H))
-    for row in range(3):
-        ry = oy + row * 29
-        surf.fill((62, 60, 72) if row % 2 else (54, 52, 64), (0, ry + 20, width, 9))
-        for x in range(14, width - 10, 22):
-            if rng.random() < 0.12:
-                continue
-            shirt, skin, hair = rng.choice(CROWD_SHIRTS), rng.choice(CROWD_SKINS), rng.choice(CROWD_HAIRS)
-            dx = rng.randint(-3, 3)
-            group = (x // 22 + row) % 3
-            hop = 4 if phase and group == phase - 1 else 2 if phase and group == (phase % 3) else 0
-            px, py = x + dx, ry + 4 - hop
-            surf.fill(shirt, (px - 7, py + 9, 14, 10))
-            if phase and group == phase - 1:          # braços para cima na hora do ponto
-                surf.fill(skin, (px - 9, py - 1, 3, 9))
-                surf.fill(skin, (px + 6, py - 1, 3, 9))
-            surf.fill(skin, (px - 5, py, 10, 10))
-            if top:
-                surf.fill(hair, (px - 5, py, 10, 3))
-                surf.fill((30, 26, 34), (px - 3, py + 4, 2, 2))
-                surf.fill((30, 26, 34), (px + 1, py + 4, 2, 2))
-            else:
-                surf.fill(hair, (px - 5, py, 10, 8))        # de costas: só o cabelo
-    by = STANDS_H if top else 0
-    surf.fill((20, 22, 34), (0, by, width, 12))
-    for i, x in enumerate(range(40, width, 300)):
-        surf.fill((236, 188, 62) if i % 2 else (120, 200, 255), (x, by + 3, 150, 6))
-    _CROWD[key] = surf
-    return surf
-
-
-def draw_stands(view, cam, world_w, world_h, frame, cheering):
-    """As duas arquibancadas (a de baixo só aparece com a câmera lá embaixo). Torcida pula no ponto."""
-    phase = 1 + (frame // 6) % 2 if cheering else 0
-    vw, vh = view.get_size()
-    if cam.y < STANDS_H + 12:
-        view.blit(_crowd(world_w, True, phase), (-round(cam.x), -round(cam.y)))
-    y0 = world_h - STANDS_H - 12
-    if cam.y + vh > y0:
-        view.blit(_crowd(world_w, False, phase), (-round(cam.x), y0 - round(cam.y)))
 
 
 def draw_scoreboard(view, cam, assets, x, y, lines, flash=None):
@@ -179,6 +136,36 @@ def draw_scoreboard(view, cam, assets, x, y, lines, flash=None):
         view.blit(img, img.get_rect(midtop=(r.centerx, r.y + 7 + i * 20)))
 
 
+def draw_big_board(view, cam, assets, x, y, lines, flash, frame):
+    """Telão grande da quadra Soul: moldura de neon roxo, tela de LED escura com uma faixa de luz
+    passando e o texto maior."""
+    r = pygame.Rect(round(x - cam.x), round(y - cam.y), 330, 84)
+    if r.bottom < -10 or r.right < -10 or r.x > view.get_width() + 10:
+        return
+    view.fill((8, 6, 14), r.inflate(14, 14))
+    view.fill((16, 12, 28), r)
+    for yy in range(r.y, r.bottom, 3):                  # linhas de tela de LED
+        view.fill((22, 16, 38), (r.x, yy, r.w, 1))
+    band = r.x + (frame * 3) % (r.w + 60) - 60          # faixa de luz atravessando a tela
+    glow = pygame.Rect(band, r.y, 40, r.h).clip(r)
+    if glow.w > 0:
+        view.fill((34, 26, 60), glow)
+    pygame.draw.rect(view, (60, 30, 95), r.inflate(14, 14), 5)
+    pygame.draw.rect(view, (176, 128, 255), r.inflate(8, 8), 2)
+    for cx in (r.x - 4, r.right + 3):                   # leds nos cantos
+        for cy in (r.y - 4, r.bottom + 3):
+            on = (frame // 10 + cx + cy) % 2 == 0
+            view.fill((255, 140, 220) if on else (120, 60, 110), (cx - 1, cy - 1, 3, 3))
+    if flash is not None:
+        text, color = flash
+        img = assets.text(text, 32, color)
+        view.blit(img, img.get_rect(center=r.center))
+        return
+    for i, (text, color) in enumerate(lines):
+        img = assets.text(text, 18 if i == 1 else 16, color)
+        view.blit(img, img.get_rect(midtop=(r.centerx, r.y + 6 + i * 26)))
+
+
 def draw_umpire_chair(view, cam, x, y, iara, frame):
     """Cadeira alta de juíza (pés em x, y) com a IARA flutuando no assento."""
     x, y = round(x - cam.x), round(y - cam.y)
@@ -197,46 +184,6 @@ def draw_umpire_chair(view, cam, x, y, iara, frame):
     if iara is not None:
         bob = round(3 * math.sin(frame * 0.08))
         view.blit(iara, iara.get_rect(midbottom=(x, y - 62 + bob)))
-
-
-def _kid(up):
-    """Gandula (boné e camiseta verdes, short branco): agachado com as mãos nos joelhos ou de pé."""
-    surf = _KIDS.get(up)
-    if surf is not None:
-        return surf
-    surf = pygame.Surface((30, 52), pygame.SRCALPHA)
-    x, y = 15, 50
-    lift = 6 if up else 0
-    skin, shirt, cap = (196, 140, 100), (40, 150, 80), (30, 120, 64)
-    pygame.draw.ellipse(surf, (90, 44, 28, 160), (x - 14, y - 4, 28, 8))
-    view = surf
-    view.fill((240, 240, 236), (x - 9, y - 14 - lift, 18, 8))                 # short
-    view.fill(skin, (x - 9, y - 6 - lift, 5, 6 + lift))                       # pernas
-    view.fill(skin, (x + 4, y - 6 - lift, 5, 6 + lift))
-    view.fill((250, 250, 250), (x - 11, y - 2, 7, 3))                         # tênis
-    view.fill((250, 250, 250), (x + 4, y - 2, 7, 3))
-    view.fill(shirt, (x - 9, y - 28 - lift, 18, 15))                          # camiseta
-    view.fill((20, 100, 50), (x - 9, y - 28 - lift, 18, 2))
-    if up:
-        view.fill(skin, (x - 12, y - 28 - lift, 4, 12))                       # braços para baixo
-        view.fill(skin, (x + 8, y - 28 - lift, 4, 12))
-    else:
-        view.fill(skin, (x - 12, y - 22, 4, 10))                              # mãos nos joelhos
-        view.fill(skin, (x + 8, y - 22, 4, 10))
-    view.fill(skin, (x - 6, y - 40 - lift, 12, 12))                           # cabeça
-    view.fill((30, 26, 34), (x - 1, y - 35 - lift, 2, 2))
-    view.fill((30, 26, 34), (x + 3, y - 35 - lift, 2, 2))
-    view.fill(cap, (x - 7, y - 43 - lift, 14, 5))                             # boné
-    view.fill(cap, (x + 3, y - 40 - lift, 7, 2))                              # aba
-    _KIDS[up] = surf
-    return surf
-
-
-def draw_ball_kid(view, cam, x, y, facing, up):
-    img = _kid(bool(up))
-    if facing < 0:
-        img = pygame.transform.flip(img, True, False)
-    view.blit(img, img.get_rect(midbottom=(round(x - cam.x), round(y - cam.y) + 2)))
 
 
 def draw_net(view, cam, net_x, top, bottom, h):
@@ -300,9 +247,20 @@ def draw_letterbox(screen, ui, k, text):
         ui.text(screen, text, theme.S, (240, 240, 236), (38, h - 23), anchor="midleft", shadow=False)
 
 
-def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, t):
-    """A lupa do olho da IARA: o chão em volta do quique ampliado 6x, a marca, a borda da linha e o
-    veredito. `line` = ("x" ou "y", coordenada da borda de dentro da linha); `t` vai de 0 a 1."""
+EYE_BALL = (214, 236, 70)
+EYE_IN, EYE_OUT = (120, 255, 140), (255, 110, 100)
+EYE_NEON = (176, 128, 255)
+
+
+def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, t, style="marca", path=(),
+             tick=0):
+    """A lupa do olho da IARA: o chão em volta do quique ampliado 6x, a borda da linha e o veredito.
+    `line` = ("x" ou "y", coordenada da borda de fora da linha); `t` vai de 0 a 1.
+
+    O que aparece no lugar do quique depende da quadra (`style`): "marca" (saibro) é a marca da bola no
+    chão; "rastro" (grama, que não marca) são as últimas posições da bola (`path`: [(x, y, z)] do mundo)
+    chegando e o ponto exato do quique; "neon" (quadra Soul) é a onda de neon no quique e a linha que
+    pisca verde (DENTRO) ou vermelho (FORA) depois do veredito."""
     w, h = screen.get_size()
     veil = pygame.Surface((w, h), pygame.SRCALPHA)
     veil.fill((6, 10, 22, round(140 * min(1.0, t * 4))))
@@ -322,7 +280,8 @@ def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, 
     patch = pygame.Surface(area.size)
     patch.blit(floor, (0, 0), area)
     mw, mh = MARK_SIZE
-    patch.blit(mark_image(235), (round(mark[0] - mw / 2) - area.x, round(mark[1] - mh / 2) - area.y))
+    if style == "marca":
+        patch.blit(mark_image(235), (round(mark[0] - mw / 2) - area.x, round(mark[1] - mh / 2) - area.y))
     lens = pygame.transform.scale(patch, (area.w * zoom_k, area.h * zoom_k)).convert_alpha()
     lens = lens.subsurface(pygame.Rect(0, 0, 2 * R, 2 * R).clip(lens.get_rect())).copy()
     scan = pygame.Surface((2 * R, 2 * R), pygame.SRCALPHA)
@@ -333,9 +292,26 @@ def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, 
     pygame.draw.line(scan, (*IARA_BLUE, 110), (10, round(oy)), (2 * R - 10, round(oy)), 1)
     ell = pygame.Rect(0, 0, mw * zoom_k, mh * zoom_k)
     ell.center = (round(ox), round(oy))
+    if style == "rastro":
+        _eye_path(scan, path, area, zoom_k, ell)
+    elif style == "neon":
+        k = (tick % 20) / 20
+        ring = ell.inflate(round(40 * k), round(16 * k))
+        pygame.draw.ellipse(scan, (*EYE_NEON, round(230 * (1 - k))), ring, 3)
+        pygame.draw.ellipse(scan, (*EYE_NEON, 120), ell)
     pygame.draw.ellipse(scan, (255, 240, 120, 255), ell, 3)
     axis, edge = line
-    if axis == "x":
+    verdict = t > 0.35
+    if style == "neon":                             # a linha inteira acesa, piscando a cor do veredito
+        on = verdict and (tick // 6) % 2 == 0
+        color = ((EYE_IN if inside else EYE_OUT) if on else EYE_NEON) + (240,)
+        if axis == "x":
+            ex = round((edge - area.x) * zoom_k)
+            pygame.draw.line(scan, color, (ex, 0), (ex, 2 * R), 5)
+        else:
+            ey = round((edge - area.y) * zoom_k)
+            pygame.draw.line(scan, color, (0, ey), (2 * R, ey), 5)
+    elif axis == "x":
         ex = round((edge - area.x) * zoom_k)
         for yy in range(12, 2 * R - 12, 12):
             pygame.draw.line(scan, (*IARA_BLUE, 230), (ex, yy), (ex, yy + 6), 2)
@@ -358,8 +334,125 @@ def draw_eye(screen, ui, floor, mark, line, inside, touched, mark_screen, iara, 
     ui.text(screen, "OLHO DA IARA", theme.S, IARA_BLUE, pill.center, shadow=False)
     if iara is not None:
         screen.blit(iara, iara.get_rect(midright=(pill.x - 4, pill.centery - 2)))
-    if t > 0.35:
+    if verdict:
         sub = "TOCOU NA LINHA!" if inside and touched else "POR POUCO!" if inside else "POR UM TRIZ!"
         ui.text(screen, sub, theme.S, (255, 240, 120), (center[0], center[1] + R + 16))
         ui.text(screen, "DENTRO" if inside else "FORA", theme.XL, (120, 255, 140) if inside else (255, 110, 100),
                 (center[0], center[1] + R + 50))
+
+
+def _eye_path(scan, path, area, zoom_k, contact):
+    """Grama: a sombra do caminho da bola no chão (tracejada), a bola nas últimas posições (as mais
+    velhas mais apagadas) e o ponto exato do quique."""
+    pts = [((x - area.x) * zoom_k, (y - area.y) * zoom_k, z * zoom_k) for x, y, z in path]
+    for (ax, ay, _), (bx, by, _) in zip(pts, pts[1:]):
+        steps = max(1, round(math.hypot(bx - ax, by - ay) / 10))
+        for i in range(0, steps, 2):
+            k0, k1 = i / steps, min(1.0, (i + 1) / steps)
+            pygame.draw.line(scan, (20, 30, 20, 150), (ax + (bx - ax) * k0, ay + (by - ay) * k0),
+                             (ax + (bx - ax) * k1, ay + (by - ay) * k1), 3)
+    r = round(7 * zoom_k * 0.7)
+    n = len(pts)
+    for i, (x, y, z) in enumerate(pts[:-1]):
+        a = round(60 + 120 * (i + 1) / max(1, n - 1))
+        pygame.draw.circle(scan, (*EYE_BALL, a), (round(x), round(y - z)), r)
+        pygame.draw.circle(scan, (40, 44, 20, a), (round(x), round(y - z)), r, 2)
+    pygame.draw.ellipse(scan, (*EYE_BALL, 200), contact)
+    cx, cy = contact.center
+    pygame.draw.line(scan, (255, 255, 255, 230), (cx - 8, cy), (cx + 8, cy), 2)
+    pygame.draw.line(scan, (255, 255, 255, 230), (cx, cy - 8), (cx, cy + 8), 2)
+
+
+# ── o losango dos golpes (legenda da TV) ──────
+# o mesmo losango do celular e dos botões da frente do controle (A, X, B e Y nas cores do Xbox)
+DIAMOND = (("dribble", "CURTA", (0, -1)), ("special", "BALÃO", (-1, 0)), ("dodge", "MERGULHO", (1, 0)),
+           ("attack", "GOLPE", (0, 1)))
+DIAMOND_COLORS = {"attack": pad_art.FACE_COLORS["a"], "special": pad_art.FACE_COLORS["x"],
+                  "dodge": pad_art.FACE_COLORS["b"], "dribble": pad_art.FACE_COLORS["y"]}
+DIAMOND_STEP = 19                   # do meio do losango ao meio de cada botão
+BALL_YELLOW = (214, 236, 70)
+DIAMOND_R = 10
+_LEGENDS = {}
+
+
+def draw_pad_legend(screen, ui, entries, topright):
+    """Legenda dos golpes nos primeiros pontos: um losango por jogador, com o botão de cada golpe no
+    aparelho dele. ``entries`` = [(título, rótulos, linha de baixo)], com os rótulos na ordem de DIAMOND:
+    (texto, símbolo do PlayStation ou None); texto vazio e sem símbolo = só a cor (o celular)."""
+    key = tuple(entries)
+    img = _LEGENDS.get(key)
+    if img is None:
+        if len(_LEGENDS) > 8:
+            _LEGENDS.clear()
+        img = _LEGENDS[key] = _pad_legend(ui, entries)
+    screen.blit(img, img.get_rect(topright=topright))
+
+
+def _cap_half(ui, label):
+    """Meia largura do botão desenhado: bolinha para 1 ou 2 letras, plaquinha para nomes de tecla."""
+    text, symbol = label
+    if symbol or ui.assets.text_width(text, theme.XS) <= DIAMOND_R * 2 - 6:
+        return DIAMOND_R
+    return (ui.assets.text_width(text, theme.XS) + 10) // 2
+
+
+def _side_step(half):
+    """Do meio do losango ao botão da esquerda ou da direita (a plaquinha larga vai mais para fora)."""
+    return max(DIAMOND_STEP, half + 4)
+
+
+def _pad_entry_size(ui, entry):
+    title, labels, foot = entry
+    halves = [_cap_half(ui, lb) for lb in labels]
+    name = ui.assets.text_width
+    left = name("BALÃO", theme.XS) + 5 + halves[1] + _side_step(halves[1])
+    right = _side_step(halves[2]) + halves[2] + 5 + name("MERGULHO", theme.XS)
+    width = max(left + right, name(title, theme.XS), name(foot, theme.XS))
+    return width, left + (width - left - right) // 2
+
+
+def _pad_legend(ui, entries):
+    pad, gap = 8, 14
+    sizes = [_pad_entry_size(ui, e) for e in entries]
+    tip = "SEGURE O GOLPE E SOLTE: CHAPADA"
+    inner = max(sum(w for w, _ in sizes) + gap * (len(sizes) - 1), ui.assets.text_width(tip, theme.XS))
+    surf = pygame.Surface((inner + pad * 2, 132), pygame.SRCALPHA)
+    surf.fill((12, 14, 22, 240))
+    x = pad + (inner - sum(w for w, _ in sizes) - gap * (len(sizes) - 1)) // 2
+    for (title, labels, foot), (w, mid) in zip(entries, sizes):
+        ui.text(surf, title, theme.XS, theme.BRASS, (x + w // 2, 11), shadow=False)
+        _diamond(surf, ui, (x + mid, 62), labels)
+        ui.text(surf, foot, theme.XS, theme.MUTED, (x + w // 2, 112), shadow=False)
+        x += w + gap
+    ui.text(surf, tip, theme.XS, BALL_YELLOW, (surf.get_width() // 2, surf.get_height() - 8), shadow=False)
+    return surf
+
+
+def _diamond(surf, ui, center, labels):
+    cx, cy = center
+    for (action, name, (dx, dy)), label in zip(DIAMOND, labels):
+        color = DIAMOND_COLORS[action]
+        bx, by = cx + dx * DIAMOND_STEP, cy + dy * DIAMOND_STEP
+        half = _cap_half(ui, label)
+        if dx:
+            bx = cx + dx * _side_step(half)
+        text, symbol = label
+        dark = tuple(c // 2 for c in color)
+        if half == DIAMOND_R:
+            pygame.draw.circle(surf, theme.SHADOW, (bx, by + 2), DIAMOND_R)
+            pygame.draw.circle(surf, dark, (bx, by), DIAMOND_R)
+            pygame.draw.circle(surf, color, (bx, by - 1), DIAMOND_R - 2)
+        else:
+            rect = pygame.Rect(bx - half, by - 8, half * 2, 16)
+            surf.fill(theme.SHADOW, rect.move(0, 2))
+            pygame.draw.rect(surf, dark, rect, border_radius=4)
+            pygame.draw.rect(surf, color, rect.inflate(-4, -4).move(0, -1), border_radius=3)
+        if symbol:
+            pad_art.draw_symbol(surf, "playstation", symbol, (bx, by - 1), size=4, color=theme.BONE)
+        elif text:
+            ui.text(surf, text, theme.XS, theme.BONE, (bx, by), shadow=True)
+        if dy:
+            ui.text(surf, name, theme.XS, color, (bx, by + dy * (DIAMOND_R + 9)), shadow=False)
+        else:
+            anchor = "midright" if dx < 0 else "midleft"
+            ui.text(surf, name, theme.XS, color, (bx + dx * (half + 5), by), anchor=anchor, shadow=False)

@@ -124,6 +124,8 @@ class PlayScene(Scene):
     def __init__(self, game, match):
         super().__init__(game)
         self.match = match
+        # tênis: a entrada em quadra antes do 1º saque (ela tem o seu apito e o seu TEMPO!)
+        self.had_intro = bool(hasattr(match, "begin_intro") and match.begin_intro())
         self.music = getattr(match, "music", "arena")     # acampamento tem a sua música calma
         self.paused = False
         self.panel = "main"             # main | rules | som | confirm
@@ -169,7 +171,18 @@ class PlayScene(Scene):
         self.assets.pause_music(value)
 
     # ── comandos (teclado, mouse, controle e celular viram a mesma coisa) ──
+    @property
+    def in_intro(self):
+        return getattr(self.match, "in_intro", False) is True
+
     def handle(self, event):
+        if self.in_intro and not self.paused:          # a entrada do tênis: ESC/P pula, ENTER avança
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_ESCAPE, pygame.K_p):
+                    self.match.skip_intro()
+                elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                    self.match.next_intro()
+            return
         if event.type == pygame.KEYDOWN and event.key == pygame.K_p and not self.paused:
             self._set_paused(True)
             return
@@ -320,9 +333,14 @@ class PlayScene(Scene):
 
     def update(self):
         super().update()
+        if self.in_intro:                                 # a entrada do tênis: só ela anda (pula com START)
+            self.match.update()
+            return
+        if self.had_intro and self.music is None:
+            self.music = self.match.music                 # a música da partida (entrou na subida)
         if self.ticks % MAP_EVERY == 1:
             self._publish_map()
-        if self.ticks == 1 and self.game.session.soccer:
+        if self.ticks == 1 and self.game.session.soccer and not self.had_intro:
             self.sfx("apito", 0.35)                       # apito do começo do jogo
         humans = [s for s in self.active_slots()]
         session = self.game.session
@@ -400,7 +418,7 @@ class PlayScene(Scene):
             from .. import album
             album.maybe_snap(self.match, screen)
         W, H = config.SCREEN_W, config.SCREEN_H
-        if self.game.session.soccer and self.ticks < 70 and not self.paused:
+        if self.game.session.soccer and self.ticks < 70 and not self.paused and not self.had_intro:
             word = "VALENDO!"
             alpha_t = self.ticks / 70
             x = W // 2 + int((1 - min(1, self.ticks / 10)) * W)

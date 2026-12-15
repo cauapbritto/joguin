@@ -80,6 +80,7 @@ data class Hud(
 fun perfilDoModo(modo: String, hud: String): String = when {
     modo == "campaign" -> "campanha"
     modo == "luta" -> "luta"
+    hud == "tennis" -> "tenis"
     hud == "basket" -> "basquete"
     modo == "soccer" || hud == "soccer" -> "futebol"
     else -> "duelo"
@@ -89,15 +90,18 @@ fun nomeDoPerfil(perfil: String): String = when (perfil) {
     "campanha" -> "CAMPANHA"
     "luta" -> "LUTA"
     "basquete" -> "BASQUETE"
+    "tenis" -> "TÊNIS"
     "futebol" -> "FUTEBOL"
     else -> "DUELO"
 }
 
-enum class EstiloBotao { NORMAL, PRINCIPAL, MARCAR, HABILIDADE, SUPER }
+/** O jeito do botão. VERDE, AZUL, VERMELHO e AMARELO: o losango do tênis, nas cores do A, X, B e Y do controle. */
+enum class EstiloBotao { NORMAL, PRINCIPAL, MARCAR, HABILIDADE, SUPER, VERDE, AZUL, VERMELHO, AMARELO }
 
 /**
  * Um botão do controle. ``pos`` é o lugar no arco em volta do polegar: main (o grande, no canto),
- * w, nw, n (em volta) e ww, nn (os pequenos de fora).
+ * w, nw, n (em volta) e ww, nn (os pequenos de fora); no tênis, ds, dw, de e dn (o losango: embaixo,
+ * esquerda, direita e em cima).
  */
 data class DefBotao(
     val acao: String,
@@ -112,6 +116,10 @@ data class DefBotao(
 data class PosBotao(val def: DefBotao, val x: Float, val y: Float, val tam: Float)
 
 private val ANGULOS = mapOf("w" to 180.0, "nw" to 132.0, "n" to 84.0, "ww" to 156.0, "nn" to 108.0)
+
+/** O losango do tênis: 4 botões do mesmo tamanho (embaixo, esquerda, direita e em cima). */
+private val LOSANGO = mapOf("ds" to (0f to 1f), "dw" to (-1f to 0f), "de" to (1f to 0f), "dn" to (0f to -1f))
+private const val RAIZ2 = 1.4142135f
 
 /** max(lo, min(hi, v)) como no site (nunca quebra quando lo > hi). */
 fun lim(v: Float, lo: Float, hi: Float): Float = max(lo, min(hi, v))
@@ -136,6 +144,15 @@ fun posicoesDosBotoes(defs: List<DefBotao>, zona: Rect, alturaTela: Float, k: Fl
     val oy = zh - pad - grande / 2f
     val anel1 = grande / 2f + medio / 2f + gap
     val anel2 = anel1 + medio / 2f + pequeno / 2f + gap * 0.6f
+    // losango (tênis): o maior botão que cabe, com o nome embaixo do de baixo, no canto do polegar
+    val lgap = lim(vh * 0.04f, 10f, 18f)
+    val ltam = lim(
+        min(vh * 0.27f, min((zh - 2f * pad - 12f - RAIZ2 * lgap) / (1f + RAIZ2), (zw - 2f * pad - RAIZ2 * lgap) / (1f + RAIZ2))),
+        56f, 116f,
+    )
+    val lr = (ltam + lgap) / RAIZ2
+    val lx = zw - pad - ltam / 2f - lr
+    val ly = zh - pad - 12f - ltam / 2f - lr
     return defs.map { d ->
         var tam = when (d.pos) {
             "main" -> grande
@@ -144,7 +161,17 @@ fun posicoesDosBotoes(defs: List<DefBotao>, zona: Rect, alturaTela: Float, k: Fl
         }
         var x = ox
         var y = oy
-        if (d.pos != "main") {
+        val canto = LOSANGO[d.pos]
+        if (canto != null) {
+            tam = ltam
+            x = lx + canto.first * lr
+            y = ly + canto.second * lr
+        } else if (d.pos == "dsup") {
+            // tênis: o SUPER pequeno, na diagonal de cima e à esquerda do losango
+            tam = pequeno * 0.9f
+            x = lim(lx - 1.22f * lr, tam / 2f + 4f, zw - tam / 2f)
+            y = lim(ly - 1.22f * lr, tam / 2f + 4f, zh - tam / 2f)
+        } else if (d.pos != "main") {
             val a = Math.toRadians(ANGULOS[d.pos] ?: 180.0)
             val r = if (d.pos == "ww" || d.pos == "nn") anel2 else anel1
             x = ox + (cos(a) * r).toFloat()

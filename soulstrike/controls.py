@@ -54,9 +54,14 @@ REBIND_BY_ID = {r[0]: r for r in REBINDABLE}
 RESERVED_KEYS = (K.K_ESCAPE, K.K_F11, K.K_F3, K.K_F8, K.K_BACKSPACE, K.K_p, K.K_TAB)
 
 
+def _ball_layout(layout):
+    """O tênis usa as teclas do futebol (no controle, o Y e o RB trocam: ver pad_profiles)."""
+    return "soccer" if layout == "tennis" else layout
+
+
 def _base_keymap(slot, layout):
     keys = {a: tuple(c) for a, c in KEYMAP.get(slot, {}).items()}
-    if layout == "soccer":
+    if _ball_layout(layout) == "soccer":
         keys.update(SOCCER_KEYMAP.get(slot, {}))
     return keys
 
@@ -81,6 +86,7 @@ def current_key(slot, row_id):
 
 def build_keymap(slot, layout):
     """Mapa ação → teclas do jogador, já com as teclas que ele trocou."""
+    layout = _ball_layout(layout)
     keys = _base_keymap(slot, layout)
     soccer_own = SOCCER_KEYMAP.get(slot, {})
     allowed = {}                             # ação → teclas que o jogador deu a ela
@@ -185,7 +191,8 @@ class PlayerInput:
         self._kb_dirs = (0, 0)
 
     def set_layout(self, layout):
-        """'soccer' troca algumas teclas (CORRER, MARCAR); qualquer outro valor volta ao normal."""
+        """'soccer' (e 'tennis', com as mesmas teclas) troca algumas teclas (CORRER, MARCAR); qualquer
+        outro valor volta ao normal."""
         self.layout = layout
         self.keys = build_keymap(self.slot, layout)
 
