@@ -21,6 +21,11 @@
    "dur": 1.017,
    "texto": "CARA OU COROA?"
   },
+  "coliseu": {
+   "file": "coliseu.ogg",
+   "dur": 3.81,
+   "texto": "SENHORAS E SENHORES... BEM-VINDOS AO COLISEU DAS ALMAS!"
+  },
   "deu_cara": {
    "file": "deu_cara.ogg",
    "dur": 0.695,
@@ -30,6 +35,11 @@
    "file": "deu_coroa.ogg",
    "dur": 0.714,
    "texto": "DEU COROA!"
+  },
+  "fim_duelo": {
+   "file": "fim_duelo.ogg",
+   "dur": 0.708,
+   "texto": "FIM DE DUELO!"
   },
   "fim_partida": {
    "file": "fim_partida.ogg",
@@ -161,6 +171,11 @@
    "dur": 1.762,
    "texto": "UMA SALVA DE PALMAS PARA..."
   },
+  "que_venca": {
+   "file": "que_venca.ogg",
+   "dur": 1.27,
+   "texto": "QUE VENÇA O MELHOR!"
+  },
   "revanche": {
    "file": "revanche.ogg",
    "dur": 0.903,
@@ -175,6 +190,16 @@
    "file": "sorriam.ogg",
    "dur": 1.065,
    "texto": "SORRIAM PARA A FOTO!"
+  },
+  "time_azul": {
+   "file": "time_azul.ogg",
+   "dur": 0.714,
+   "texto": "TIME AZUL!"
+  },
+  "time_vermelho": {
+   "file": "time_vermelho.ogg",
+   "dur": 0.793,
+   "texto": "TIME VERMELHO!"
   },
   "vestiario": {
    "file": "vestiario.ogg",

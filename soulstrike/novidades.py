@@ -12,6 +12,18 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.73.0": [
+        {"title": "O COLISEU DAS ALMAS", "scene": "modos", "tv": "duelo_coliseu", "lines": [
+            "Antes do ROUND 1 de todo duelo, o drone mergulha num coliseu em 3D, de noite, lotado e com tochas.",
+            "A IARA apresenta o lado azul e o lado vermelho pelo nome, com a faixa de TV. No 2 x 2, a dupla inteira.",
+            "A câmera sobe até ficar de cima e o duelo abre no mapa escolhido (fora do Coliseu, pelo portal das almas).",
+        ]},
+        {"title": "O CAMPEÃO NO MEIO DA ARENA", "scene": "modos", "tv": "duelo_coliseu", "lines": [
+            "Depois do K.O. que decide o duelo, a câmera desce até o campeão: FIM DE DUELO! VITÓRIA DE...",
+            "Papel picado, flashes e a volta em torno de quem ganhou, com quem perdeu de joelhos atrás.",
+            "Nas regras do duelo, ENTRADA e FIM: COMPLETO (CURTO na revanche), CURTO ou DESLIGADO, e NARRAÇÃO. OK passa, START pula.",
+        ]},
+    ],
     "1.72.0": [
         {"title": "A CERIMÔNIA DO CAMPEÃO", "scene": "modos", "tv": "tenis_cerimonia", "lines": [
             "No fim da partida de tênis, a câmera desce até quem ganhou, de joelhos na quadra, e a IARA anuncia: VITÓRIA DE...",

@@ -16,6 +16,14 @@ from soulstrike.matches import SoccerMatch  # noqa: E402
 from soulstrike.session import Session, SlotSetup  # noqa: E402
 from soulstrike import segredos  # noqa: E402
 
+from soulstrike import settings  # noqa: E402
+
+# os testes de duelo de sempre começam direto no ROUND 1 e terminam direto no resultado: o Coliseu das
+# Almas (os vídeos do começo e do fim) tem os testes dele, que ligam as opções (test_duelo_coliseu)
+settings.DEFAULTS["duelo_entrada"] = "desligada"
+settings.DEFAULTS["duelo_fim"] = "desligada"
+settings._values = None
+
 segredos._hour = lambda: 12        # testes ao meio-dia: a vitrine não boceja de madrugada (segredo)
 
 _game = None

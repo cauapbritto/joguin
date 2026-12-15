@@ -26,6 +26,9 @@ DEFAULTS = {
     "tenis_entrada": "completa",    # tênis: entrada em quadra completa (curta na revanche), curta ou desligada
     "tenis_narracao": True,         # tênis: a IARA fala no alto-falante (entrada e vencedor)
     "tenis_cerimonia": "completa",  # tênis: cerimônia do campeão completa (curta no jogar de novo), curta ou desligada
+    "duelo_entrada": "completa",    # duelo: o Coliseu das Almas antes do ROUND 1 (curta na revanche), curta ou desligada
+    "duelo_fim": "completa",        # duelo: o fim no Coliseu (curto no jogar de novo), curto ou desligado
+    "duelo_narracao": True,         # duelo: a IARA fala no Coliseu
     "versao_vista": "",     # última versão cujas novidades o jogador já viu (novidades.py)
     "ultimo_modo": "",      # último modo jogado: a tela de modos já abre nele
     "controles": {},        # botões trocados por controle: {nome: {perfil, luta, bola, zona}} (pad_profiles.py)

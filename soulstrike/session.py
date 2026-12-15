@@ -71,6 +71,8 @@ class Session:
     walk: bool = False             # PASSEAR NA CASA: só a Casa da turma, sem fase, tempo nem save
     entrada_de: tuple = None       # tênis: a dupla que já fez a entrada em quadra (a revanche usa a CURTA)
     cerimonia_de: tuple = None     # tênis: a dupla que já teve a cerimônia do campeão (o jogar de novo usa a CURTA)
+    coliseu_entrada_de: tuple = None   # duelo: quem já entrou no Coliseu das Almas (a revanche usa a CURTA)
+    coliseu_fim_de: tuple = None       # duelo: quem já teve o fim no Coliseu (o jogar de novo usa o CURTO)
 
     @property
     def soccer(self):

@@ -9,7 +9,9 @@ from fractions import Fraction
 import pygame
 
 from . import config, hud, rare_fx, segredos, theme
-from . import crt, rumble
+from . import crt, rumble, settings
+from . import duelo_coliseu as coliseu
+from . import tenis_narracao as narracao
 from .ai import BALL_DIFFICULTIES, FighterAI, SoccerAI
 from .arena import MAPS_BY_KEY, SOCCER_MAP, SOCCER_MAPS, Arena, Pitch
 from .camera import Camera
@@ -385,7 +387,101 @@ class BattleMatch(Match):
         self.weapon_pick = session.weapon_pick      # escolher as armas antes de cada round
         self.pick = None
         self.round_losers = ()
+        self.show = None            # o Coliseu das Almas na tela (duelo_coliseu): a entrada ou o fim
+        self.voz = narracao.Voz(self.assets, on=bool(settings.get("duelo_narracao")))
         self._start_round()
+
+    # ── o Coliseu das Almas (duelo_coliseu) ──
+    @property
+    def in_intro(self):
+        """Um vídeo do Coliseu na tela: OK avança, START pula, a partida não anda."""
+        return self.show is not None
+
+    def intro_pair(self):
+        """Quem luta (lado e personagem): na revanche dos mesmos, a entrada e o fim são os curtos."""
+        return tuple(sorted((k, f.stats.key) for k, s in enumerate(self.sides()) for f in self.members(s)))
+
+    def _show_mode(self, kind):
+        """(curto?) do trecho `kind` pelas regras, ou None se ele não acontece."""
+        if not coliseu.is_duel(self.session) or self.show is not None:
+            return None
+        key = "duelo_entrada" if kind == "entrada" else "duelo_fim"
+        mode = settings.get(key)
+        if mode not in coliseu.MODES or mode == "desligada":
+            return None
+        attr = "coliseu_entrada_de" if kind == "entrada" else "coliseu_fim_de"
+        short = mode == "curta" or getattr(self.session, attr, None) == self.intro_pair()
+        if not coliseu.available(kind, short):
+            if short or not coliseu.available(kind, True):
+                return None
+            short = True
+        return short
+
+    def begin_intro(self):
+        """Antes do ROUND 1: a entrada no Coliseu. A PlayScene chama ao criar a partida. True se começou."""
+        short = self._show_mode("entrada")
+        if short is None or self.frame:
+            return False
+        rematch = getattr(self.session, "coliseu_entrada_de", None) == self.intro_pair()
+        self.show = coliseu.Show(self, "entrada", short=short, rematch=rematch, voz=self.voz)
+        self.music = None               # a música do duelo entra na subida da câmera
+        self.camera.focus(self.focus_points(), instant=True)
+        return True
+
+    def begin_end(self, winner):
+        """Depois do K.O. que decide o duelo: o fim no Coliseu (lado `winner`). True se começou."""
+        short = self._show_mode("fim")
+        if short is None or winner is None:
+            return False
+        self.show = coliseu.Show(self, "fim", short=short, winner=self.sides().index(winner), voz=self.voz)
+        return True
+
+    def end_show(self, kind, skipped=False):
+        if self.show is None:
+            return
+        self.show = None
+        coliseu.TE.set_ambience(self.assets, None)
+        humans = [f.slot for f in self.fighters if not f.is_cpu and f.slot]
+        if kind == "entrada":
+            self.session.coliseu_entrada_de = self.intro_pair()
+            self.music = type(self).music
+            if skipped:
+                self.assets.music(self.music)
+            hub.set_phase("playing", active=humans)
+            for slot in humans:
+                hub.buzz(slot, "go", force=True)
+            return
+        self.session.coliseu_fim_de = self.intro_pair()
+        self._finish()
+
+    def next_intro(self):
+        if self.show is not None:
+            self.show.next_shot()
+
+    def skip_intro(self):
+        if self.show is not None:
+            self.show.skip()
+
+    def _intro_input(self):
+        for f, ctrl in self.controllers.items():
+            if f.is_cpu or not hasattr(ctrl, "pressed"):
+                continue
+            if ctrl.pressed("pause"):
+                self.skip_intro()
+                return
+            if ctrl.pressed("attack") or ctrl.pressed("confirm"):
+                self.next_intro()
+
+    def update(self):
+        if self.finished:
+            return
+        self.voz.update()
+        if self.show is not None:
+            self._intro_input()
+            if self.show is not None:
+                self.show.update()
+            return
+        super().update()
 
     def _create_fighters(self, session):
         spawns = self.arena.cfg.spawns
@@ -565,6 +661,9 @@ class BattleMatch(Match):
 
     def _next_round(self):
         if self._decided():
+            champion = self._champion()
+            if champion is not None and self.begin_end(champion):
+                return                  # o fim no Coliseu; depois dele, a tela de resultado
             self._finish()
             return
         self.round_no += 1
@@ -621,6 +720,12 @@ class BattleMatch(Match):
         self.pickups.append(Pickup(kind, x, y))
         self.burst(x, y - 10, Pickup.KINDS[kind][1], 10, speed=2)
 
+    def _champion(self):
+        """O lado que ganhou o duelo (None no empate)."""
+        best = max(self.wins.values())
+        leaders = [s for s, w in self.wins.items() if w == best]
+        return leaders[0] if len(leaders) == 1 else None
+
     def _finish(self):
         a, b = self.fighters
         if self.wins[a] == self.wins[b]:
@@ -641,6 +746,15 @@ class BattleMatch(Match):
         self.finished = True
 
     def draw(self, screen, ui):
+        show = self.show
+        if show is not None and not show.shows_world():
+            show.draw(screen, ui)                   # o Coliseu com os lutadores por cima
+            return
+        self.draw_match(screen, ui)
+        if show is not None:
+            show.draw_over_world(screen, ui)        # o fim da subida: o vídeo some por cima do jogo
+
+    def draw_match(self, screen, ui):
         super().draw(screen, ui)
         self._draw_round_layer(screen, ui)
 
@@ -790,7 +904,7 @@ class TeamBattleMatch(BattleMatch):
                 pygame.draw.arc(layer, (*theme.BONE, 255), inner, math.pi / 2, math.pi / 2 + math.tau * prog, 4)
             view.blit(layer, ring.inflate(8, 8).topleft)
 
-    def draw(self, screen, ui):
+    def draw_match(self, screen, ui):
         Match.draw(self, screen, ui)
         cam = self.camera
         if (self.frame // 20) % 2:
