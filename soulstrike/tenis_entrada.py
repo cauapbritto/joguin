@@ -11,13 +11,18 @@ memória). Sem a pasta do vídeo (jogo antigo ou arquivo apagado), a entrada sim
 
 Regra ENTRADA (opções do tênis): COMPLETA na primeira partida da dupla e CURTA (só a moeda e a subida)
 na revanche; CURTA sempre; ou DESLIGADA (o P1 saca primeiro, como antes). ATACAR ou OK avança um
-plano e START pula tudo; o celular mostra ENTRANDO NA QUADRA com AVANÇAR e PULAR."""
+plano e START pula tudo; o celular mostra ENTRANDO NA QUADRA com AVANÇAR e PULAR.
+
+Com a NARRAÇÃO ligada (tenis_narracao), a IARA fala pelos alto-falantes: chama do vestiário, dá as
+boas-vindas, apresenta cada lado pelo nome, joga a moeda e deseja bom jogo. As apresentações andam
+mais devagar e cada plano espera a fala terminar; a legenda passa a ser a da fala."""
 import json
 import math
 
 import pygame
 
 from . import config
+from . import tenis_narracao as narr
 
 DIR = config.ASSETS_DIR / "entrada"
 SIZE = (960, 540)                   # tamanho dos quadros do vídeo
@@ -198,6 +203,12 @@ RESULT = 48                         # a partir daqui, o resultado da moeda
 POSITIONS_MAX = 150                 # quadros do jogo para irem até o lugar do saque
 BAR = 44                            # as faixas pretas de cinema
 NEXT_GAP = 10                       # quadros entre dois AVANÇAR (o mesmo aperto não pula dois planos)
+# com a voz da IARA (tenis_narracao): as apresentações andam a 2/3 (dá tempo do "Do lado azul... NOME!")
+# e estes planos esperam a fala acabar no último quadro (no máximo HOLD_MAX quadros do jogo)
+VOICE_SPEED = {"apres0": 2 / 3, "apres1": 2 / 3}
+HOLD_SHOTS = ("vestiario", "apres0", "apres1", "moeda")
+HOLD_MAX = 360
+VOICE_AT = {"vestiario": 4, "drone": 20, "apres": 2, "revanche": 1, "subida": SUBIDA_FROM + 4}
 
 
 def needed(short):
@@ -299,10 +310,15 @@ class Entrada:
     """Os planos da entrada, um atrás do outro. A partida (tenis.TennisMatch) chama update() a cada
     quadro e draw() no lugar do jogo; no fim ela chama match.end_intro()."""
 
-    def __init__(self, match, short=False, server=None, rng=None):
+    def __init__(self, match, short=False, server=None, rng=None, rematch=False):
         import random
         self.m = match
         self.short = short
+        self.rematch = rematch          # a mesma dupla de novo: a IARA diz "Revanche!"
+        voz = getattr(match, "voz", None)
+        self.voz = voz if voz is not None and voz.on else None
+        self.speed = dict(VOICE_SPEED) if self.voz else {}
+        self.held = 0                   # quadros parados no fim do plano esperando a IARA
         self.shots = list(SHOTS_SHORT if short else SHOTS_FULL)
         court = match.court.key
         self.plates = {name: Plate(plate_dir(name, court)) for name in needed(short)}
@@ -327,14 +343,14 @@ class Entrada:
     @property
     def pf(self):
         """O quadro do vídeo agora (com fração)."""
-        return FIRST.get(self.shot, 0) + self.t / STEP
+        return FIRST.get(self.shot, 0) + self.t / STEP * self.speed.get(self.shot, 1)
 
     def length(self, shot):
         if shot == "posicoes":
             return POSITIONS_MAX
         plate = self.plates[PLATE_OF[shot]]
         end = LAST.get(shot, plate.n)
-        return (end - FIRST.get(shot, 0)) * STEP
+        return math.ceil((end - FIRST.get(shot, 0)) * STEP / self.speed.get(shot, 1))
 
     def shows_world(self):
         """O jogo de verdade aparece (o fim da subida e as posições)."""
@@ -353,6 +369,8 @@ class Entrada:
         if self.total - self.last_next < NEXT_GAP:
             return
         self.last_next = self.total
+        if self.voz:                    # corta a fala do plano que ficou para trás
+            self.voz.stop()
         if self.shot == "posicoes":
             self.finish(skipped=False)
             return
@@ -367,12 +385,14 @@ class Entrada:
         self.finish(skipped=True)
 
     def _go(self, i):
-        self.i, self.t = i, 0
+        self.i, self.t, self.held = i, 0, 0
         self._enter()
 
     def finish(self, skipped):
         if self.i < len(self.shots):
             self.i = len(self.shots)
+            if skipped and self.voz:    # START: a IARA para de falar na hora
+                self.voz.stop()
             self.m.end_intro(skipped)
 
     # ── a cada quadro ────────────────────────
@@ -397,6 +417,10 @@ class Entrada:
             m.hold_top_camera()
             m.intro_world_step()
         if self.t >= self.length(shot):
+            if shot in HOLD_SHOTS and self.voz and self.voz.busy() and self.held < HOLD_MAX:
+                self.held += 1          # a IARA ainda fala: o último quadro fica na tela
+                self.t = self.length(shot)
+                return
             self._go(self.i + 1)
 
     def _phone(self):
@@ -427,38 +451,68 @@ class Entrada:
     def _events(self, shot):
         m = self.m
         a = m.assets
-        pf, prev = self.pf, (self.t - 1) / STEP + FIRST.get(shot, 0)
+        pf, prev = self.pf, (self.t - 1) / STEP * self.speed.get(shot, 1) + FIRST.get(shot, 0)
 
         def at(frame):
             return prev < frame <= pf
-        if shot == "drone":
+        voz = self.voz
+        if shot == "vestiario":
+            if voz and at(VOICE_AT["vestiario"]):
+                voz.say(["vestiario"], narr.LINES["vestiario"][1], speaker="IARA (ALTO-FALANTE)")
+        elif shot == "drone":
+            if voz and at(VOICE_AT["drone"]):          # a torcida explode quando ela termina
+                voz.say(["bemvindos"], narr.LINES["bemvindos"][1],
+                        after=lambda: a.play("torcida", 0.7))
             if at(58):
                 set_ambience(a, "ambiente_estadio")
-            if at(72):
+            if not voz and at(72):
                 a.play("torcida", 0.55)
-            if at(104):
+            if not voz and at(104):
                 a.play("torcida", 0.4)
         elif shot in ("apres0", "apres1"):
             side = int(shot[-1])
             f = m.side_player(side)
-            if at(4):
-                bad = _corrupted(f)
+            bad = _corrupted(f)
+
+            def cheer():
                 a.play("vaia" if bad else "torcida", 0.5)
                 a.play(f"comemora_{f.stats.key}", 0.6)
+            if voz and at(VOICE_AT["apres"]):
+                line = f"{narr.LINES['lado_azul' if side == 0 else 'lado_vermelho'][1]} {self.names[side]}!"
+                voz.say(["lado_azul" if side == 0 else "lado_vermelho", narr.NAME_GAP, narr.name_id(f.stats.key)],
+                        line + (" (a torcida vaia)" if bad else ""), after=cheer)
+            if at(4):
+                if not voz:
+                    cheer()
                 if not f.is_cpu and f.slot and side not in self.buzzed:
                     self.buzzed.add(side)
                     from .net.remote import hub
                     hub.buzz(f.slot, "call", force=True)
         elif shot == "moeda":
+            if voz and self.rematch and at(VOICE_AT["revanche"]):
+                voz.say(["revanche"], narr.LINES["revanche"][1])
             if at(TOSS[0]):
                 a.play("click", 0.5)
+                if voz:
+                    voz.say(["cara_coroa"], narr.LINES["cara_coroa"][1])
             if at(TOSS[1]):
                 a.play("quique", 0.45)
             if at(RESULT):
                 self._result()
+        elif shot == "subida":
+            if voz and at(VOICE_AT["subida"]):
+                voz.say(["bom_jogo"], narr.LINES["bom_jogo"][1])
 
     def _result(self):
-        self.m.assets.play("torcida", 0.4)
+        a = self.m.assets
+        if not self.voz:
+            a.play("torcida", 0.4)
+            return
+        face = "deu_cara" if self.server == 0 else "deu_coroa"
+        f = self.m.side_player(self.server)
+        line = f"{narr.LINES[face][1]} {narr.LINES['saque_de'][1]} {self.names[self.server]}!"
+        self.voz.say([face, narr.SHORT_GAP, "saque_de", narr.NAME_GAP, narr.name_id(f.stats.key)], line,
+                     after=lambda: a.play("torcida", 0.45))
 
     # ── posições na tela ─────────────────────
     def actors(self, shot, pf, cam):
@@ -530,6 +584,13 @@ class Entrada:
             screen.blit(img, (0, 0))
         else:
             pygame.transform.scale(img, screen.get_size(), screen)
+        frac = pf - i
+        if self.speed.get(shot, 1) < 1 and frac > 0.05 and i + 1 < plate.n:   # 20 quadros por segundo: mistura
+            nxt = plate.frame(i + 1)
+            if nxt is not None and nxt.get_size() == screen.get_size():
+                nxt.set_alpha(round(frac * 255))
+                screen.blit(nxt, (0, 0))
+                nxt.set_alpha(None)
         cam = plate.cam(i)
         k = screen.get_width() / cam.w
         if shot == "vestiario":
@@ -652,6 +713,12 @@ class Entrada:
                 line = f"{self.names[self.server]} COMEÇA SACANDO."
         elif shot == "subida" and pf < SUBIDA_FROM + 18:
             speaker, line = "IARA", "BOM JOGO!"
+        if self.voz:                    # a voz ligada: a legenda é a da fala que está tocando
+            said = self.voz.current_caption()
+            if said:
+                speaker, line = said
+            elif speaker and speaker.startswith("IARA"):
+                speaker, line = None, None
         if bar >= BAR - 4:
             if corner:
                 ui.text(screen, corner, theme.XS, theme.MUTED, (16, bar // 2), anchor="midleft", shadow=False)

@@ -259,7 +259,7 @@ class EntradaTest(unittest.TestCase):
         from soulstrike import __version__
         from soulstrike.novidades import NEWS
         from soulstrike.scenes import plantao
-        self.assertEqual(__version__, "1.70.0")
+        self.assertIn(__version__, NEWS)
         self.assertEqual(NEWS["1.70.0"][0]["tv"], "tenis_entrada")
         g = game()
         screen = pygame.Surface((960, 540))

@@ -36,6 +36,7 @@ from . import config, pad_profiles, rumble, settings, theme
 from . import tenis_arte as arte
 from . import tenis_entrada as entrada
 from . import tenis_estadio as estadio
+from . import tenis_narracao as narracao
 from . import tenis_quadras as quadras
 from . import tenis_super as supers
 from .ai import BALL_DIFFICULTIES
@@ -566,6 +567,7 @@ class TennisMatch(Match):
         for r in self.rackets:
             r.caos = self.caos
         self.entrada = None             # a entrada em quadra rodando (tenis_entrada), antes do 1º saque
+        self.voz = narracao.Voz(self.assets)        # a IARA no alto-falante (opção NARRAÇÃO)
         self._setup_point()
 
     # ── a entrada em quadra (tenis_entrada) ──
@@ -584,12 +586,13 @@ class TennisMatch(Match):
         mode = mode or settings.get("tenis_entrada")
         if mode not in entrada.MODES or mode == "desligada" or self.entrada is not None or self.frame:
             return False
-        short = mode == "curta" or getattr(self.session, "entrada_de", None) == self.intro_pair()
+        rematch = getattr(self.session, "entrada_de", None) == self.intro_pair()
+        short = mode == "curta" or rematch
         if not entrada.available(self.court.key, short):
             if short or not entrada.available(self.court.key, True):
                 return False
             short = True
-        self.entrada = entrada.Entrada(self, short=short, server=server)
+        self.entrada = entrada.Entrada(self, short=short, server=server, rematch=rematch)
         self.placar.server = self.placar.tb_first = self.entrada.server     # a moeda decide quem saca
         self.music = None               # a música da partida entra na subida da câmera
         self.state = "entrada"
@@ -1264,6 +1267,7 @@ class TennisMatch(Match):
     def update(self):
         if self.finished:
             return
+        self.voz.update()
         if self.entrada is not None:                # a entrada em quadra (vídeo, moeda, posições)
             self._intro_input()
             if self.entrada is not None:
@@ -1312,7 +1316,8 @@ class TennisMatch(Match):
             text, left = self.call
             self.call = (text, left - 1) if left > 1 else None
         if self.ending:
-            self.ending -= 1
+            if self.ending > 1 or not self.voz.busy():      # a tela de resultado espera a IARA terminar
+                self.ending -= 1
             if self.frame % 4 == 0 and self.result_side is not None:
                 self.burst(random.uniform(300, TCourt.W - 300), random.uniform(200, 600),
                            theme.TEAM_COLORS[self.result_side], 6, speed=3, gravity=0.15, size=5)
@@ -1818,15 +1823,24 @@ class TennisMatch(Match):
         after, self.after = self.after, None
         if after == "fim":
             self.ending = 150
-            self.banner = ("FIM DE JOGO", f"{who(self.side_player(self.result_side))} VENCEU!",
-                           theme.TEAM_COLORS[self.result_side])
+            winner = self.side_player(self.result_side)
+            self.banner = ("FIM DE JOGO", f"{who(winner)} VENCEU!", theme.TEAM_COLORS[self.result_side])
             self.banner_age = 0
             self.assets.play("victory", 0.5)
+            self.announce_winner(winner)
             return
         if after == "saque":
             self._setup_serve_again()
             return
         self._setup_point()
+
+    def announce_winner(self, winner):
+        """A IARA no alto-falante: "Fim de partida! Vitória de... NOME!", e a torcida explode."""
+        assets = self.assets
+        self.voz.say([narracao.AFTER_FANFARE, "fim_partida", narracao.SHORT_GAP, "vitoria_de", narracao.NAME_GAP,
+                      narracao.name_id(winner.stats.key)],
+                     f"FIM DE PARTIDA! VITÓRIA DE... {winner.stats.name.upper()}!",
+                     after=lambda: assets.play("torcida", 0.7))
 
     def _setup_serve_again(self):
         """2º saque: volta a bola para quem saca (o lugar continua o mesmo)."""
@@ -2033,8 +2047,9 @@ class TennisMatch(Match):
             ui.text(screen, text, theme.XS, theme.BRASS if abs(err) <= 3 else theme.BONE, (bar.centerx, bar.y - 12))
 
     def hud_regions(self):
+        umpire = 660 if self.ending else 340         # no fim, a caixa da IARA cresce com o que ela anuncia
         return [pygame.Rect(8, 8, 330, 74), pygame.Rect(config.SCREEN_W // 2 - 260, 180, 520, 140),
-                pygame.Rect(config.SCREEN_W // 2 - 170, config.SCREEN_H - 70, 340, 64)]
+                pygame.Rect(config.SCREEN_W // 2 - umpire // 2, config.SCREEN_H - 70, umpire, 64)]
 
     def draw_hud(self, screen, ui):
         self._draw_scoreboard(screen, ui)
@@ -2086,12 +2101,27 @@ class TennisMatch(Match):
         ui.text(screen, small, theme.S, theme.BONE, (x, band.y + 58))
 
     def _draw_umpire(self, screen, ui):
-        """A IARA na cadeira de juíza: grita FORA, REDE e FALTA."""
-        if not self.call or self.eye is not None:
+        """A IARA na cadeira de juíza: grita FORA, REDE e FALTA. No fim, a legenda do que ela anuncia."""
+        said = self.voz.current_caption() if self.ending else None
+        if (not self.call and not said) or self.eye is not None:
+            return
+        W, H = config.SCREEN_W, config.SCREEN_H
+        if not self.call:                           # "FIM DE PARTIDA! VITÓRIA DE... NOME!" (a voz da IARA)
+            text = said[1]
+            wide = ui.assets.text(text, theme.S, theme.BONE).get_width()
+            size = theme.S if wide <= 600 else theme.XS
+            width = max(300, ui.assets.text(text, size, theme.BONE).get_width() + 96)
+            box = pygame.Rect(W // 2 - width // 2, H - 64, width, 54)
+            self._draw_iara_box(screen, ui, box, "IARA, NO ALTO-FALANTE")
+            ui.text(screen, text, size, (255, 236, 120), (box.x + 64, box.y + 36), anchor="midleft")
             return
         text, left = self.call
-        W, H = config.SCREEN_W, config.SCREEN_H
         box = pygame.Rect(W // 2 - 150, H - 64, 300, 54)
+        self._draw_iara_box(screen, ui, box, "IARA, JUÍZA")
+        shake = 2 if left > 60 and left % 2 else 0
+        ui.text(screen, text, theme.M, (255, 236, 120), (box.x + 64 + shake, box.y + 36), anchor="midleft")
+
+    def _draw_iara_box(self, screen, ui, box, title):
         screen.fill((14, 16, 28), box)
         pygame.draw.rect(screen, (120, 200, 255), box, 2)
         sprites = self.assets.sprites.get("iara_nucleo")
@@ -2100,10 +2130,8 @@ class TennisMatch(Match):
             k = 50 / img.get_height()
             img = pygame.transform.scale(img, (round(img.get_width() * k), 50))
             screen.blit(img, img.get_rect(midbottom=(box.x + 32, box.bottom - 2)))
-        ui.text(screen, "IARA, JUÍZA", theme.XS, (120, 200, 255), (box.x + 64, box.y + 14), anchor="midleft",
+        ui.text(screen, title, theme.XS, (120, 200, 255), (box.x + 64, box.y + 14), anchor="midleft",
                 shadow=False)
-        shake = 2 if left > 60 and left % 2 else 0
-        ui.text(screen, text, theme.M, (255, 236, 120), (box.x + 64 + shake, box.y + 36), anchor="midleft")
 
 
 def who(f):
@@ -2284,6 +2312,8 @@ def rules_rows(session, in_match=False):
     if not in_match:
         rows.append(("tenis_entrada", "ENTRADA", [(k, entrada.LABELS[k]) for k in entrada.MODES],
                      settings.get("tenis_entrada")))
+        rows.append(("tenis_narracao", "NARRAÇÃO", [(True, narracao.LABELS[True]), (False, narracao.LABELS[False])],
+                     bool(settings.get("tenis_narracao"))))
     return rows
 
 

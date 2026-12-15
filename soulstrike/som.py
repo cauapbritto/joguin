@@ -24,7 +24,9 @@ CHANNELS = 32
 PRIORITY_CHANNELS = (0, 1, 2)          # guardados para som importante e vinhetas
 LAYER_CHANNELS = (3, 4, 5)             # camadas da música (base + até 2 por cima)
 AMBIENT_CHANNEL = 6                    # som de fundo do lugar (vento, grilos, ar-condicionado...)
-RESERVED = 7
+VOICE_CHANNELS = (7, 8)                # a voz da IARA (tenis_narracao): dois, para o eco de uma fala
+                                       # não ser cortado pela próxima
+RESERVED = 9
 AMBIENT_VOLUME = 0.35                  # o fundo fica baixinho, abaixo dos efeitos
 MUSIC_VOLUME = 0.3                     # música com o volume das opções no máximo
 MAX_SAME_SOUND = 3                     # o mesmo efeito tocando junto no máximo (contando as versões)
@@ -88,6 +90,8 @@ class Mixer:
         self._layer_out = False
         self.ambient_name = None
         self._ambient_cache = {}
+        self.ambient_level = 1.0  # a torcida abaixa enquanto a IARA fala (duck_ambience)
+        self._next_voice = 0
 
     # ── carga ────────────────────────────────
     @staticmethod
@@ -198,6 +202,7 @@ class Mixer:
         if name == self.ambient_name or pygame.mixer.get_init() is None:
             return
         self.ambient_name = name
+        self.ambient_level = 1.0        # lugar novo: nada de torcida abaixada de uma fala que ficou para trás
         try:
             channel = pygame.mixer.Channel(AMBIENT_CHANNEL)
             channel.fadeout(800)
@@ -213,9 +218,38 @@ class Mixer:
         except pygame.error:
             pass
 
+    def duck_ambience(self, level):
+        """O som de fundo em `level` (1 = normal): a IARA abaixa a torcida enquanto fala."""
+        self.ambient_level = max(0.0, min(1.0, level))
+        self._apply_ambient()
+
+    # ── a voz ────────────────────────────────
+    def voice(self, sound, volume=0.95, frames=None):
+        """Uma fala da IARA: canal guardado (não some no meio da partida) e a música abaixada junto."""
+        if pygame.mixer.get_init() is None:
+            return None
+        try:
+            channel = pygame.mixer.Channel(VOICE_CHANNELS[self._next_voice])
+            self._next_voice = (self._next_voice + 1) % len(VOICE_CHANNELS)
+            channel.play(sound)
+            channel.set_volume(volume * settings.sfx_volume())
+        except pygame.error:
+            return None
+        self.duck_music(0.55, frames or max(30, round(sound.get_length() * config.FPS)))
+        return channel
+
+    def stop_voice(self):
+        if pygame.mixer.get_init() is None:
+            return
+        try:
+            for i in VOICE_CHANNELS:
+                pygame.mixer.Channel(i).fadeout(120)
+        except pygame.error:
+            pass
+
     def _apply_ambient(self):
         try:
-            volume = 0.0 if self.paused else AMBIENT_VOLUME * settings.sfx_volume()
+            volume = 0.0 if self.paused else AMBIENT_VOLUME * settings.sfx_volume() * self.ambient_level
             pygame.mixer.Channel(AMBIENT_CHANNEL).set_volume(volume)
         except pygame.error:
             pass

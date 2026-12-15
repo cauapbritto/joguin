@@ -12,6 +12,18 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.71.0": [
+        {"title": "A VOZ DA IARA NO TÊNIS", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "Agora a IARA fala no alto-falante do estádio: chama do vestiário, dá as boas-vindas ao Soul Strike Open e apresenta cada lado pelo nome.",
+            "A torcida abaixa enquanto ela fala e explode quando ela termina. A legenda continua, para quem joga sem som.",
+            "Na moeda ela pergunta CARA OU COROA e anuncia quem saca. Na revanche da mesma dupla, ela avisa: TEMOS REVANCHE!",
+        ]},
+        {"title": "O VENCEDOR NO ALTO-FALANTE", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "No fim da partida: FIM DE PARTIDA! VITÓRIA DE... e o nome de quem ganhou, com a torcida de pé.",
+            "OK corta a fala e passa o plano; START pula a entrada e cala a IARA.",
+            "Nas regras do tênis, NARRAÇÃO: LIGADA ou DESLIGADA (aí fica só a legenda, como antes).",
+        ]},
+    ],
     "1.70.0": [
         {"title": "ENTRADA EM QUADRA NO TÊNIS", "scene": "modos", "tv": "tenis_entrada", "lines": [
             "Antes do 1º saque, os dois saem do vestiário, passam pelo túnel do Hall da Fama e entram num estádio lotado, em 3D.",
