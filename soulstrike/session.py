@@ -70,6 +70,7 @@ class Session:
     rush: bool = False             # Reunião dos Corrompidos: só as salas dos chefes, um atrás do outro
     walk: bool = False             # PASSEAR NA CASA: só a Casa da turma, sem fase, tempo nem save
     entrada_de: tuple = None       # tênis: a dupla que já fez a entrada em quadra (a revanche usa a CURTA)
+    cerimonia_de: tuple = None     # tênis: a dupla que já teve a cerimônia do campeão (o jogar de novo usa a CURTA)
 
     @property
     def soccer(self):

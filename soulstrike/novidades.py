@@ -12,6 +12,18 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.72.0": [
+        {"title": "A CERIMÔNIA DO CAMPEÃO", "scene": "modos", "tv": "tenis_cerimonia", "lines": [
+            "No fim da partida de tênis, a câmera desce até quem ganhou, de joelhos na quadra, e a IARA anuncia: VITÓRIA DE...",
+            "Os dois se cumprimentam na rede, e a IARA desce da cadeira com a Taça do Soul Strike Open (com o cristal dela em cima).",
+            "A taça sobe quando ela termina o nome, com os canhões de papel picado. O vice ganha o prato de prata.",
+        ]},
+        {"title": "FOTO COM A IMPRENSA", "scene": "modos", "tv": "tenis_cerimonia", "lines": [
+            "SORRIAM PARA A FOTO! Os fotógrafos disparam os flashes, e quem ganhou beija a taça.",
+            "A foto congela e vira capa do JORNAL SOUL STRIKE, com o placar. Depois vem o resultado.",
+            "Nas regras do tênis, CERIMÔNIA: COMPLETA (CURTA no JOGAR DE NOVO), CURTA ou DESLIGADA. OK passa o plano, START pula.",
+        ]},
+    ],
     "1.71.0": [
         {"title": "A VOZ DA IARA NO TÊNIS", "scene": "modos", "tv": "tenis_entrada", "lines": [
             "Agora a IARA fala no alto-falante do estádio: chama do vestiário, dá as boas-vindas ao Soul Strike Open e apresenta cada lado pelo nome.",

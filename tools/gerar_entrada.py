@@ -10,10 +10,16 @@ para desenhar os tenistas escolhidos por cima, no lugar certo (soulstrike/tenis_
 
 Ninguém joga nos vídeos: a quadra fica vazia, e a torcida, sem nome de ninguém nas faixas.
 
+Também gera os vídeos da cerimônia do campeão (assets/cerimonia/, soulstrike/tenis_cerimonia.py): a
+descida da câmera do jogo até o campeão (uma para cada lado da quadra) e os planos parados da rede,
+da taça e da imprensa, num laço curto da torcida de pé batendo palma (a cadeira da IARA vazia na taça
+e na imprensa: ela desceu para entregar a taça).
+
 Uso:
     pip install numpy pillow
     python tools/gerar_entrada.py                       # tudo (uns 50 minutos com 4 processos)
     python tools/gerar_entrada.py --quadras saibro --planos moeda --jobs 4
+    python tools/gerar_entrada.py --planos descida0,descida1,rede,taca,imprensa   # só a cerimônia
     python tools/gerar_entrada.py --quadro drone:120 --saida /tmp/x.png   # um quadro só, para conferir
     python tools/gerar_entrada.py --sons                # só os sons da torcida (precisa do ffmpeg)
 """
@@ -38,6 +44,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pygame  # noqa: E402
 
+from soulstrike import tenis_cerimonia as TC  # noqa: E402
 from soulstrike import tenis_entrada as TE  # noqa: E402
 
 SS = 2                      # desenha em 2x e reduz (menos serrilhado nas bordas)
@@ -722,7 +729,12 @@ class Estadio:
         arte.draw_umpire_chair(chair, cam, T.TCourt.NET_X + 56, T.TCourt.MID_Y - T.TCourt.DOUBLES_HALF - 34,
                                m._iara_img(64, 0), 0)
         r, img = _crop_alpha(chair)
-        self.chair = (r.centerx, r.bottom, img)
+        self.chair = self.chair_full = (r.centerx, r.bottom, img)
+        chair = pygame.Surface((WORLD_W, WORLD_H), pygame.SRCALPHA)      # a cadeira vazia (cerimônia)
+        arte.draw_umpire_chair(chair, cam, T.TCourt.NET_X + 56, T.TCourt.MID_Y - T.TCourt.DOUBLES_HALF - 34,
+                               None, 0)
+        r, img = _crop_alpha(chair)
+        self.chair_empty = (r.centerx, r.bottom, img)
         # as arquibancadas
         a = self.assets
         x0, x1 = END_X
@@ -1145,6 +1157,90 @@ def moeda_cam(i):
     return cam_row(lerp((676, 664, 102), (700, 640, 110), t), (915, 405, 80), 50, -2.0)
 
 
+# ── a cerimônia do campeão ──
+# a descida: da câmera do jogo (lá no alto, olhando para baixo) até o campeão de joelhos no lado
+# esquerdo (descida0); a descida1 é a mesma, espelhada, para o lado direito
+DESCIDA_KEYS = [(0, (893, 491, TOP_H), (-90.0, 90.0), 62.0),
+                (46, (780, 660, 640), (520, 545, 0), 56.0),
+                (96, (700, 812, 250), (440, 560, 40), 50.0),
+                (134, (606, 846, 104), (420, 560, 58), 52.0)]
+DESCIDA_DOF = ((3200, 6400), (480, 1150))  # a câmera chegando no campeão: a torcida lá atrás desfoca
+# os planos parados: posição, para onde olha, abertura, inclinação, desfoque (perto, longe)
+CER_STATIC = {
+    "rede": ((900, 872, 74), (900, 478, 54), 44.0, 0.0, (470, 1100)),
+    "taca": ((868, 868, 92), (900, 500, 74), 50.0, -1.5, (420, 1000)),
+    "imprensa": ((866, 872, 80), (862, 530, 70), 48.0, 1.5, (420, 980)),
+}
+
+
+def _mirror(p):
+    return (WORLD_W - p[0],) + tuple(p[1:])
+
+
+def descida_cam(side, i):
+    keys = DESCIDA_KEYS
+    if side == 1:          # o primeiro ponto é a câmera do jogo (no meio): não espelha
+        keys = [keys[0]] + [(f, _mirror(pos), _mirror(look), fov) for f, pos, look, fov in keys[1:]]
+    i = min(i, keys[-1][0])
+    for k in range(len(keys) - 1):
+        a, b = keys[k], keys[k + 1]
+        if a[0] <= i <= b[0]:
+            break
+    t = (i - a[0]) / (b[0] - a[0])
+    P0 = np.array(keys[max(0, k - 1)][1], float)
+    P1, P2 = np.array(a[1], float), np.array(b[1], float)
+    P3 = np.array(keys[min(len(keys) - 1, k + 2)][1], float)
+    s = smooth(t)
+    pos = 0.5 * ((2 * P1) + (-P0 + P2) * s + (2 * P0 - 5 * P1 + 4 * P2 - P3) * s * s
+                 + (-P0 + 3 * P1 - 3 * P2 + P3) * s ** 3)
+
+    def angles(key):
+        look = key[2]
+        return look if len(look) == 2 else TE.look_at(key[1], look)
+    ya, pa = angles(a)
+    yb, pb = angles(b)
+    while yb - ya > 180:
+        yb -= 360
+    while ya - yb > 180:
+        yb += 360
+    return [float(pos[0]), float(pos[1]), float(pos[2]), ya + (yb - ya) * s, pa + (pb - pa) * s, 0.0,
+            a[3] + (b[3] - a[3]) * s]
+
+
+def cer_crowd(i):
+    """Todo mundo de pé: as pontas e o anel de cima pulando, os lados batendo palma (período de 12
+    quadros: o laço de 24 dos planos parados fecha sem emenda)."""
+    def state_of(stand, half, ring):
+        beat = (i // 6 + half + ring) % 2
+        if stand.name in ("oeste", "leste") or ring == 1:
+            return ("pe0", "pe1")[beat]
+        return ("palmas0", "palmas1")[beat]
+    return state_of
+
+
+def render_cerimonia(world, plate, i, ss=SS):
+    if plate.startswith("descida"):
+        row = descida_cam(int(plate[-1]), i)
+        world.chair = world.chair_full
+        sc = world.scene(row, cer_crowd(i), ss=ss)
+        add_flashes(sc, i, every=0.8)
+        k = smooth((i - 50) / (DESCIDA_N_LAST - 50))
+        (n0, f0), (n1, f1) = DESCIDA_DOF
+        return finish(sc, 0.32, 0.36, dof=(n0 + (n1 - n0) * k, f0 + (f1 - f0) * k)), row
+    pos, look, fov, roll, dof = CER_STATIC[plate]
+    row = cam_row(pos, look, fov, roll)
+    world.chair = world.chair_full if plate == "rede" else world.chair_empty   # a IARA desceu com a taça
+    sc = world.scene(row, cer_crowd(i), crew=False, ss=ss)
+    add_flashes(sc, i, every=0.5 if plate == "imprensa" else 0.8)
+    out = finish(sc, 0.32, 0.36, dof=dof)
+    world.chair = world.chair_full
+    return out, row
+
+
+DESCIDA_N_LAST = DESCIDA_KEYS[-1][0]
+assert DESCIDA_N_LAST + 1 == TC.DESCIDA_N
+
+
 def crowd_state(plate, i):
     """A pose de cada pedaço da torcida no quadro `i` do vídeo `plate`."""
     def state_of(stand, half, ring):
@@ -1292,6 +1388,8 @@ def render(world, plate, i, ss=SS):
         sc = world.scene(row, crowd_state(plate, i), crew=False, ss=ss)
         add_flashes(sc, i, every=0.7)
         return finish(sc, 0.32, 0.38, dof=APRES_DOF), row
+    if plate in TC.PLATES:
+        return render_cerimonia(world, plate, i, ss)
     if plate == "moeda":
         row = moeda_cam(i)
         sc = world.scene(row, crowd_state("moeda", i), ss=ss)
@@ -1323,15 +1421,22 @@ def _job(args):
     return rows
 
 
+ALL_PLATES = {**TE.PLATES, **TC.PLATES}
+
+
+def plate_folder(plate, court):
+    return TC.plate_dir(plate, court) if plate in TC.PLATES else TE.plate_dir(plate, court)
+
+
 def generate(courts, plates, jobs):
     tasks = []
     for plate in plates:
         for court in (courts if plate != "vestiario" else [None]):
-            folder = TE.plate_dir(plate, court)
+            folder = plate_folder(plate, court)
             folder.mkdir(parents=True, exist_ok=True)
             for old in folder.glob("*.webp"):
                 old.unlink()
-            n = TE.PLATES[plate]
+            n = ALL_PLATES[plate]
             for k in range(jobs):
                 tasks.append(((court, plate, list(range(k, n, jobs)), str(folder)), folder, n))
     with Pool(jobs) as pool:
@@ -1415,7 +1520,7 @@ def make_sounds():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--quadras", default="saibro,grama,soul")
-    ap.add_argument("--planos", default=",".join(TE.PLATES))
+    ap.add_argument("--planos", default=",".join(ALL_PLATES))
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--quadro", help="plano:quadro (com --quadra-de) para gravar só uma imagem")
     ap.add_argument("--quadra-de", default="saibro")

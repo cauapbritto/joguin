@@ -34,6 +34,7 @@ import pygame
 
 from . import config, pad_profiles, rumble, settings, theme
 from . import tenis_arte as arte
+from . import tenis_cerimonia as cerimonia
 from . import tenis_entrada as entrada
 from . import tenis_estadio as estadio
 from . import tenis_narracao as narracao
@@ -567,13 +568,15 @@ class TennisMatch(Match):
         for r in self.rackets:
             r.caos = self.caos
         self.entrada = None             # a entrada em quadra rodando (tenis_entrada), antes do 1º saque
+        self.cerimonia = None           # a cerimônia do campeão rodando (tenis_cerimonia), depois do último ponto
         self.voz = narracao.Voz(self.assets)        # a IARA no alto-falante (opção NARRAÇÃO)
         self._setup_point()
 
     # ── a entrada em quadra (tenis_entrada) ──
     @property
     def in_intro(self):
-        return self.entrada is not None
+        """Um vídeo na tela (a entrada ou a cerimônia): OK avança, START pula, a partida não anda."""
+        return self.entrada is not None or self.cerimonia is not None
 
     def intro_pair(self):
         """Quem joga (lado e personagem): na revanche da mesma dupla a entrada é a CURTA."""
@@ -621,10 +624,14 @@ class TennisMatch(Match):
     def next_intro(self):
         if self.entrada is not None:
             self.entrada.next_shot()
+        elif self.cerimonia is not None:
+            self.cerimonia.next_shot()
 
     def skip_intro(self):
         if self.entrada is not None:
             self.entrada.skip()
+        elif self.cerimonia is not None:
+            self.cerimonia.skip()
 
     def place_at_net(self):
         """Os dois na rede, de frente um para o outro (onde a moeda é jogada)."""
@@ -677,6 +684,36 @@ class TennisMatch(Match):
             f.sport_pose = ("andar", int(f.t_walk / 8))
             self._turn_racket(f)
         return done
+
+    # ── a cerimônia do campeão (tenis_cerimonia) ──
+    def begin_ceremony(self, side, mode=None):
+        """Depois do último ponto: a cerimônia de quem ganhou (lado `side`). Regra CERIMÔNIA: COMPLETA
+        (CURTA no JOGAR DE NOVO da mesma dupla), CURTA ou DESLIGADA. Sem os vídeos no jogo, não
+        acontece (o fim de antes). Devolve True se começou."""
+        mode = mode or settings.get("tenis_cerimonia")
+        if mode not in cerimonia.MODES or mode == "desligada" or self.cerimonia is not None or side is None:
+            return False
+        short = mode == "curta" or getattr(self.session, "cerimonia_de", None) == self.intro_pair()
+        if not cerimonia.available(self.court.key, side, short):
+            if short or not cerimonia.available(self.court.key, side, True):
+                return False
+            short = True
+        self.cerimonia = cerimonia.Cerimonia(self, side, short=short)
+        self.state = "cerimonia"
+        self.banner = None
+        self.call = None
+        self.ball.hidden = True
+        self.hold_top_camera()          # o 1º quadro da descida é a câmera do jogo lá no alto
+        return True
+
+    def end_ceremony(self, skipped=False):
+        """Fim da cerimônia: a tela de resultado."""
+        if self.cerimonia is None:
+            return
+        self.cerimonia = None
+        self.session.cerimonia_de = self.intro_pair()
+        entrada.set_ambience(self.assets, None)
+        self._finish()
 
     def end_intro(self, skipped=False):
         """Fim da entrada: quem ganhou na moeda saca o 1º ponto (TEMPO!)."""
@@ -1273,6 +1310,11 @@ class TennisMatch(Match):
             if self.entrada is not None:
                 self.entrada.update()
             return
+        if self.cerimonia is not None:              # a cerimônia do campeão (vídeo, taça, capa do jornal)
+            self._intro_input()
+            if self.cerimonia is not None:
+                self.cerimonia.update()
+            return
         if self.eye is not None:                    # olho da IARA: tudo parado olhando a marca
             self.eye["t"] += 1
             if self.eye["t"] >= EYE_FRAMES:
@@ -1822,6 +1864,8 @@ class TennisMatch(Match):
     def _after_pause(self):
         after, self.after = self.after, None
         if after == "fim":
+            if self.begin_ceremony(self.result_side):
+                return
             self.ending = 150
             winner = self.side_player(self.result_side)
             self.banner = ("FIM DE JOGO", f"{who(winner)} VENCEU!", theme.TEAM_COLORS[self.result_side])
@@ -1933,6 +1977,9 @@ class TennisMatch(Match):
         self.crew.draw_ball(view, cam, self.ball)
 
     def draw(self, screen, ui):
+        if self.cerimonia is not None:
+            self.cerimonia.draw(screen, ui)         # o estádio da cerimônia (no começo, o jogo some por baixo)
+            return
         e = self.entrada
         if e is not None and not e.shows_world():
             e.draw(screen, ui)                      # o vídeo do estádio com os tenistas por cima
@@ -2312,6 +2359,8 @@ def rules_rows(session, in_match=False):
     if not in_match:
         rows.append(("tenis_entrada", "ENTRADA", [(k, entrada.LABELS[k]) for k in entrada.MODES],
                      settings.get("tenis_entrada")))
+        rows.append(("tenis_cerimonia", "CERIMÔNIA", [(k, cerimonia.LABELS[k]) for k in cerimonia.MODES],
+                     settings.get("tenis_cerimonia")))
         rows.append(("tenis_narracao", "NARRAÇÃO", [(True, narracao.LABELS[True]), (False, narracao.LABELS[False])],
                      bool(settings.get("tenis_narracao"))))
     return rows

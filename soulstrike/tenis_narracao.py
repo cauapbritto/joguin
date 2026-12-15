@@ -1,4 +1,4 @@
-"""A voz da IARA no tênis: ela anuncia a entrada em quadra e o vencedor no fim da partida.
+"""A voz da IARA no tênis: ela anuncia a entrada em quadra, o vencedor e a cerimônia do campeão.
 
 As falas são arquivos prontos (assets/sounds/narracao/*.ogg), gerados uma vez por
 tools/gerar_narracao.py com uma voz sintética livre (Chatterbox pt-BR, licença MIT) e o tratamento
@@ -37,6 +37,10 @@ LINES = {
     "bom_jogo": ("Bom jogo!", "BOM JOGO!", "pa", 0.8),
     "fim_partida": ("Fim de partida!", "FIM DE PARTIDA!", "pa", 0.8),
     "vitoria_de": ("Vitória de...", "VITÓRIA DE...", "pa", 0.7),
+    # a cerimônia do campeão (tenis_cerimonia)
+    "palmas": ("Uma salva de palmas para...", "UMA SALVA DE PALMAS PARA...", "pa", 0.6),
+    "campeao": ("Campeão do Soul Strike Open...", "CAMPEÃO DO SOUL STRIKE OPEN...", "pa", 0.8),
+    "sorriam": ("Sorriam para a foto!", "SORRIAM PARA A FOTO!", "pa", 0.7),
 }
 NAME_EMOTION = 0.9                      # o nome sai mais alto e esticado, de locutora
 # como a voz deve ler os nomes inventados (a legenda continua com o nome de verdade)
