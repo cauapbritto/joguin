@@ -566,6 +566,13 @@ class CharSelectScene(_MenuScene):
             rows.append(("PARTIDA", label, self._cycle_length))
         if self._weapon_pick_mode:
             rows.append(("ARMAS", "A CADA ROUND" if settings.get("armas_por_round") else "FIXAS", self._toggle_weapons))
+            from .. import duelo_coliseu as coliseu      # o Coliseu das Almas: começo e fim do duelo
+            rows.append(("ENTRADA", coliseu.LABELS.get(settings.get("duelo_entrada"), "COMPLETA"),
+                         lambda step=1: self._cycle_setting("duelo_entrada", coliseu.MODES, step)))
+            rows.append(("FIM", coliseu.END_LABELS.get(settings.get("duelo_fim"), "COMPLETO"),
+                         lambda step=1: self._cycle_setting("duelo_fim", coliseu.MODES, step)))
+            rows.append(("NARRAÇÃO", coliseu.VOICE_LABELS[bool(settings.get("duelo_narracao"))],
+                         self._toggle_duel_voice))
         if self.uniform_ok:                 # recompensa do capítulo 4: o crachá da Mansão do Carimbo
             rows.append(("UNIFORME", "CRACHÁ DA MANSÃO" if settings.get("uniforme") else "NORMAL",
                          self._toggle_uniform))
@@ -597,6 +604,16 @@ class CharSelectScene(_MenuScene):
         cur = settings.get("tenis_cerimonia")
         i = MODES.index(cur) if cur in MODES else 0
         settings.change("tenis_cerimonia", MODES[(i + step) % len(MODES)])
+        self.sfx("click", 0.4)
+
+    def _cycle_setting(self, key, order, step=1):
+        cur = settings.get(key)
+        i = order.index(cur) if cur in order else 0
+        settings.change(key, order[(i + step) % len(order)])
+        self.sfx("click", 0.4)
+
+    def _toggle_duel_voice(self, step=1):
+        settings.change("duelo_narracao", not settings.get("duelo_narracao"))
         self.sfx("click", 0.4)
 
     def _toggle_tennis_voice(self, step=1):

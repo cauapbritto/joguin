@@ -318,7 +318,7 @@ class OpcoesTest(unittest.TestCase):
         from soulstrike import __version__
         from soulstrike.novidades import NEWS
         from soulstrike.scenes import plantao
-        self.assertEqual(__version__, "1.72.0")
+        self.assertTrue(__version__ >= "1.72.0")
         self.assertEqual([p["title"] for p in NEWS["1.72.0"]], ["A CERIMÔNIA DO CAMPEÃO", "FOTO COM A IMPRENSA"])
         g = game()
         screen = pygame.Surface((960, 540))

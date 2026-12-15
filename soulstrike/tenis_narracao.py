@@ -1,4 +1,5 @@
-"""A voz da IARA no tênis: ela anuncia a entrada em quadra, o vencedor e a cerimônia do campeão.
+"""A voz da IARA no tênis e no duelo: ela anuncia a entrada em quadra, o vencedor e a cerimônia do campeão
+(e, no duelo, o Coliseu das Almas: duelo_coliseu).
 
 As falas são arquivos prontos (assets/sounds/narracao/*.ogg), gerados uma vez por
 tools/gerar_narracao.py com uma voz sintética livre (Chatterbox pt-BR, licença MIT) e o tratamento
@@ -41,6 +42,13 @@ LINES = {
     "palmas": ("Uma salva de palmas para...", "UMA SALVA DE PALMAS PARA...", "pa", 0.6),
     "campeao": ("Campeão do Soul Strike Open...", "CAMPEÃO DO SOUL STRIKE OPEN...", "pa", 0.8),
     "sorriam": ("Sorriam para a foto!", "SORRIAM PARA A FOTO!", "pa", 0.7),
+    # o Coliseu das Almas no duelo (duelo_coliseu)
+    "coliseu": ("Senhoras e senhores... bem-vindos ao Coliseu das Almas!",
+                "SENHORAS E SENHORES... BEM-VINDOS AO COLISEU DAS ALMAS!", "pa", 0.8),
+    "que_venca": ("Que vença... o melhor!", "QUE VENÇA O MELHOR!", "pa", 0.8),
+    "fim_duelo": ("Fim de duelo!", "FIM DE DUELO!", "pa", 0.85),
+    "time_azul": ("Time azul!", "TIME AZUL!", "pa", 0.9),
+    "time_vermelho": ("Time vermelho!", "TIME VERMELHO!", "pa", 0.9),
 }
 NAME_EMOTION = 0.9                      # o nome sai mais alto e esticado, de locutora
 # como a voz deve ler os nomes inventados (a legenda continua com o nome de verdade)
