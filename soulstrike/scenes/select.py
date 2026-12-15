@@ -548,6 +548,9 @@ class CharSelectScene(_MenuScene):
                          self._cycle_tennis_assist))
             from ..tenis import CLEAN_LABELS
             rows.append(("SUPERS", CLEAN_LABELS[bool(settings.get("tenis_limpo"))], self._toggle_tennis_clean))
+            from ..tenis_entrada import LABELS as INTRO_LABELS
+            rows.append(("ENTRADA", INTRO_LABELS.get(settings.get("tenis_entrada"), "COMPLETA"),
+                         self._cycle_tennis_intro))
         elif self.soccer and not self.basket:
             rows.append(("ASSISTÊNCIA", ASSIST_LEVELS[s.assist].label, self._cycle_assist))
             if len(self.soccer_maps) > 1 and s.mode in ("soccer1", "soccer2"):
@@ -575,6 +578,13 @@ class CharSelectScene(_MenuScene):
         cur = settings.get("tenis_assistencia")
         i = ASSIST_ORDER.index(cur) if cur in ASSIST_ORDER else 0
         settings.change("tenis_assistencia", ASSIST_ORDER[(i + step) % len(ASSIST_ORDER)])
+        self.sfx("click", 0.4)
+
+    def _cycle_tennis_intro(self, step=1):
+        from ..tenis_entrada import MODES
+        cur = settings.get("tenis_entrada")
+        i = MODES.index(cur) if cur in MODES else 0
+        settings.change("tenis_entrada", MODES[(i + step) % len(MODES)])
         self.sfx("click", 0.4)
 
     def _toggle_tennis_clean(self, step=1):

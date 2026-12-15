@@ -552,10 +552,9 @@ class TelasTest(unittest.TestCase):
 
     def test_novidades_e_tv(self):
         import pygame
-        from soulstrike import __version__
         from soulstrike.novidades import NEWS
         from soulstrike.scenes import plantao
-        self.assertEqual(__version__, "1.69.0")
+        self.assertIn("1.69.0", NEWS)              # a 1.70.0 (entrada em quadra) veio depois
         self.assertEqual(NEWS["1.69.0"][0]["tv"], "tenis_super")
         g = game()
         screen = pygame.Surface((960, 540))

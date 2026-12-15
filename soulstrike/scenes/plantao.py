@@ -574,11 +574,21 @@ def tv_tenis_super(screen, ui, rect, t):
         pygame.draw.circle(screen, power.color if j == i % len(keys) else (70, 64, 90), dot, 3)
 
 
+def tv_tenis_entrada(screen, ui, rect, t):
+    """TÊNIS: a entrada em quadra (o túnel do Hall da Fama e a saída no estádio cheio, do vídeo da
+    própria entrada); sem os vídeos, o rali de sempre."""
+    from .. import tenis_entrada
+    if not tenis_entrada.draw_tv(screen, ui.assets, rect, t):
+        tv_tenis(screen, ui, rect, t)
+
+
 FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
-           "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras, "tenis_super": tv_tenis_super}
+           "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras, "tenis_super": tv_tenis_super,
+           "tenis_entrada": tv_tenis_entrada}
 TV_TOPIC["tenis"] = "tenis"
 TV_TOPIC["tenis_quadras"] = "tenis"
 TV_TOPIC["tenis_super"] = "tenis"
+TV_TOPIC["tenis_entrada"] = "tenis"
 FOOTAGE.update(plantao_extra.FOOTAGE)                    # a edição extraordinária da 1.56.0
 TV_TOPIC.update(plantao_extra.TOPIC)
 

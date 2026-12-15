@@ -12,6 +12,23 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.70.0": [
+        {"title": "ENTRADA EM QUADRA NO TÊNIS", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "Antes do 1º saque, os dois saem do vestiário, passam pelo túnel do Hall da Fama e entram num estádio lotado, em 3D.",
+            "A IARA chama cada um com a faixa de TV: o nome, o SUPER e o contra. Corrompido entra sob vaia.",
+            "Cada quadra tem o seu estádio: o saibro de dia, a grama de branco e a quadra Soul à noite, de neon.",
+        ]},
+        {"title": "A MOEDA DA IARA", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "Na rede, a IARA joga a moeda: CARA, saca o do lado azul; COROA, o do vermelho. Antes o P1 sempre sacava primeiro.",
+            "Depois a câmera sobe até virar a câmera do jogo, e cada um vai para o seu lado. TEMPO!",
+            "No celular aparece ENTRANDO NA QUADRA, e ele vibra quando a IARA chama o seu nome.",
+        ]},
+        {"title": "PULAR, ENCURTAR OU DESLIGAR", "scene": "modos", "tv": "tenis_entrada", "lines": [
+            "ATACAR ou OK avança um plano e START pula tudo (no celular, AVANÇAR e PULAR).",
+            "Na revanche da mesma dupla a entrada é CURTA: só a moeda e a subida da câmera.",
+            "Nas regras do tênis, ENTRADA: COMPLETA, CURTA ou DESLIGADA (aí o P1 saca primeiro, como antes).",
+        ]},
+    ],
     "1.69.0": [
         {"title": "OS SUPERS DO TÊNIS", "scene": "modos", "tv": "tenis_super", "lines": [
             "Cada um dos 22 tem um SUPER só do tênis. A barra embaixo do nome, no placar, enche com golpe perfeito, winner e ace.",

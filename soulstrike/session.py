@@ -69,6 +69,7 @@ class Session:
     chapter: int = 1               # campanha: capítulo onde começa (2 só depois de zerar o 1)
     rush: bool = False             # Reunião dos Corrompidos: só as salas dos chefes, um atrás do outro
     walk: bool = False             # PASSEAR NA CASA: só a Casa da turma, sem fase, tempo nem save
+    entrada_de: tuple = None       # tênis: a dupla que já fez a entrada em quadra (a revanche usa a CURTA)
 
     @property
     def soccer(self):

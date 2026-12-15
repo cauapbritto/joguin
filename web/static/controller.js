@@ -1638,6 +1638,7 @@
     } else if (phase === "story") {
       bind("wait-title", status.banner || "História");
       bind("wait-text", me.playing ? "Acompanhe a história na tela." : "");
+      vibrateFor(me.buzz);             // entrada do tênis: vibra quando o seu nome é chamado
     } else if (phase === "results") {
       bind("wait-title", status.banner || "Fim de jogo");
       bind("wait-text", me.playing ? "Escolha no jogo ou use os botões abaixo." : "");

@@ -34,6 +34,7 @@ import pygame
 
 from . import config, pad_profiles, rumble, settings, theme
 from . import tenis_arte as arte
+from . import tenis_entrada as entrada
 from . import tenis_estadio as estadio
 from . import tenis_quadras as quadras
 from . import tenis_super as supers
@@ -46,6 +47,9 @@ from .net.remote import hub
 from .tenis_placar import LENGTH_LABELS, Placar
 
 MAP_KEY = "quadra_saibro"            # sem escolha: saibro (as quadras ficam em tenis_quadras)
+
+
+INTRO_JOG = 5.0                         # entrada: trote até o lugar do 1º saque (unidades por quadro)
 
 
 class TCourt:
@@ -561,7 +565,143 @@ class TennisMatch(Match):
         self.effects.append(supers.CaosLayer(self.caos))
         for r in self.rackets:
             r.caos = self.caos
+        self.entrada = None             # a entrada em quadra rodando (tenis_entrada), antes do 1º saque
         self._setup_point()
+
+    # ── a entrada em quadra (tenis_entrada) ──
+    @property
+    def in_intro(self):
+        return self.entrada is not None
+
+    def intro_pair(self):
+        """Quem joga (lado e personagem): na revanche da mesma dupla a entrada é a CURTA."""
+        return tuple(sorted((f.side, f.stats.key) for f in self.fighters))
+
+    def begin_intro(self, mode=None, server=None):
+        """Antes do 1º saque: a entrada em quadra. A PlayScene chama ao criar a partida. Regra ENTRADA:
+        COMPLETA (CURTA na revanche da mesma dupla), CURTA ou DESLIGADA. Sem os vídeos do estádio no
+        jogo, não acontece e o P1 saca primeiro, como antes. Devolve True se a entrada começou."""
+        mode = mode or settings.get("tenis_entrada")
+        if mode not in entrada.MODES or mode == "desligada" or self.entrada is not None or self.frame:
+            return False
+        short = mode == "curta" or getattr(self.session, "entrada_de", None) == self.intro_pair()
+        if not entrada.available(self.court.key, short):
+            if short or not entrada.available(self.court.key, True):
+                return False
+            short = True
+        self.entrada = entrada.Entrada(self, short=short, server=server)
+        self.placar.server = self.placar.tb_first = self.entrada.server     # a moeda decide quem saca
+        self.music = None               # a música da partida entra na subida da câmera
+        self.state = "entrada"
+        ball = self.ball
+        ball.held_by = None
+        ball.hidden = True              # a bola só aparece no 1º saque (o gandula joga)
+        self.crew.throw = None
+        for kid in self.crew.kids:
+            if kid.state == "throw":
+                kid.state, kid.t = "post", 0
+        self.place_at_net()
+        self.hold_top_camera()
+        return True
+
+    def _intro_input(self):
+        """Quem joga: ATACAR ou OK avança um plano; START pula a entrada."""
+        for f, ctrl in self.controllers.items():
+            if f.is_cpu or not hasattr(ctrl, "pressed"):
+                continue
+            if ctrl.pressed("pause"):
+                self.skip_intro()
+                return
+            if ctrl.pressed("attack") or ctrl.pressed("confirm"):
+                self.next_intro()
+
+    def next_intro(self):
+        if self.entrada is not None:
+            self.entrada.next_shot()
+
+    def skip_intro(self):
+        if self.entrada is not None:
+            self.entrada.skip()
+
+    def place_at_net(self):
+        """Os dois na rede, de frente um para o outro (onde a moeda é jogada)."""
+        for f in self.fighters:
+            x, y = entrada.NET_SPOTS[f.side]
+            f.x, f.y = float(x), float(y - entrada.FOOT)
+            f.vx = f.vy = 0.0
+            f.steer(0, 0)
+            f.facing = (float(TCourt.toward(f.side)), 0.0)
+            f.sport_pose = None
+            f.t_walk = None
+
+    def hold_top_camera(self):
+        """A câmera do jogo parada no ponto onde o vídeo do drone termina (a quadra inteira)."""
+        cam = self.camera
+        cam.level = cam.levels[-1]
+        cam.zoom = float(cam.level)
+        vw, vh = cam.view_size
+        cam.x = float(min(max(0, (TCourt.W - vw) / 2), max(0, cam.world_w - vw)))
+        cam.y = float(min(max(0, (TCourt.H - vh) / 2), max(0, cam.world_h - vh)))
+
+    def intro_world_step(self):
+        """O mundo por baixo da entrada (torcida e efeitos da quadra) anda sem a partida andar."""
+        self.frame += 1
+        self.crowd.update(TCourt.NET_X, False)
+        self.fx.update()
+
+    def walk_to_serve(self):
+        """Depois da subida: cada um vai trotando para o lugar do 1º saque. True quando os dois chegam."""
+        self.intro_world_step()
+        spots = self._serve_spot()
+        srv = self.server
+        done = True
+        for f in self.fighters:
+            tx, ty = spots[0] if f is srv else spots[1]
+            dx, dy = tx - f.x, ty - f.y
+            dist = math.hypot(dx, dy)
+            if getattr(f, "t_walk", None) is None:
+                f.t_walk = 0.0
+            if dist <= INTRO_JOG:
+                f.x, f.y = float(tx), float(ty)
+                f.facing = (float(TCourt.toward(f.side)), 0.0)
+                f.sport_pose = None
+                continue
+            done = False
+            f.x += dx / dist * INTRO_JOG
+            f.y += dy / dist * INTRO_JOG
+            f.facing = (dx / dist, dy / dist)
+            f.t_walk += INTRO_JOG
+            f.sport_pose = ("andar", int(f.t_walk / 8))
+            self._turn_racket(f)
+        return done
+
+    def end_intro(self, skipped=False):
+        """Fim da entrada: quem ganhou na moeda saca o 1º ponto (TEMPO!)."""
+        e = self.entrada
+        if e is None:
+            return
+        self.entrada = None
+        self.session.entrada_de = self.intro_pair()
+        self.placar.server = self.placar.tb_first = e.server
+        self.music = type(self).music
+        self.assets.music(self.music)
+        entrada.set_ambience(self.assets, None)
+        for f in self.fighters:
+            f.sport_pose = None
+            f.t_walk = None
+        self.state = "saque"
+        self._setup_point()
+        self.camera.focus(self.focus_points())
+        srv = self.server
+        self.banner = ("TEMPO!", f"{who(srv)} {srv.stats.name.upper()} SACA", theme.BRASS)
+        self.banner_age = 0
+        if skipped:
+            self._say(f"MOEDA: {'CARA' if e.server == 0 else 'COROA'}!")
+        self.assets.play("apito", 0.35)
+        humans = [f.slot for f in self.fighters if not f.is_cpu and f.slot]
+        hub.set_phase("playing", active=humans)
+        for slot in humans:
+            hub.buzz(slot, "go", force=True)
 
     # ── consultas ────────────────────────────
     def assist_of(self, f):
@@ -1123,6 +1263,11 @@ class TennisMatch(Match):
     # ── laço ─────────────────────────────────
     def update(self):
         if self.finished:
+            return
+        if self.entrada is not None:                # a entrada em quadra (vídeo, moeda, posições)
+            self._intro_input()
+            if self.entrada is not None:
+                self.entrada.update()
             return
         if self.eye is not None:                    # olho da IARA: tudo parado olhando a marca
             self.eye["t"] += 1
@@ -1774,6 +1919,15 @@ class TennisMatch(Match):
         self.crew.draw_ball(view, cam, self.ball)
 
     def draw(self, screen, ui):
+        e = self.entrada
+        if e is not None and not e.shows_world():
+            e.draw(screen, ui)                      # o vídeo do estádio com os tenistas por cima
+            return
+        self._draw_match(screen, ui)
+        if e is not None:
+            e.draw_over_world(screen, ui)           # o fim da subida: o vídeo some por cima do jogo
+
+    def _draw_match(self, screen, ui):
         super().draw(screen, ui)
         cam = self.camera
         for f in self.fighters:
@@ -2127,6 +2281,9 @@ def rules_rows(session, in_match=False):
          settings.get("tenis_limpo"))]
     rows.append(("tenis_assistencia", "ASSISTÊNCIA", [(k, TENNIS_ASSIST[k].label) for k in ASSIST_ORDER],
                  settings.get("tenis_assistencia")))
+    if not in_match:
+        rows.append(("tenis_entrada", "ENTRADA", [(k, entrada.LABELS[k]) for k in entrada.MODES],
+                     settings.get("tenis_entrada")))
     return rows
 
 
