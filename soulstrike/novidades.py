@@ -12,6 +12,22 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.74.0": [
+        {"title": "O ESTÁDIO SOUL STRIKE", "scene": "modos", "tv": "futebol_estadio", "lines": [
+            "Antes do primeiro apito do futebol, o drone desce sobre um estádio em 3D, lotado, com telão e traves de verdade.",
+            "Os dois times saem juntos do túnel do vestiário, com a IARA na frente levando a bola, e entram em campo.",
+            "Cada time é apresentado no meio-campo pelo nome, com a faixa de TV. No 2 x 2, a dupla inteira.",
+        ]},
+        {"title": "CARA OU COROA: QUEM SAI COM A BOLA", "scene": "modos", "tv": "futebol_estadio", "lines": [
+            "No círculo central, a IARA joga a moeda: CARA, o time azul sai com a bola; COROA, o vermelho.",
+            "A câmera sobe até ficar de cima e o capitão sorteado começa com a bola no pé, no meio do campo.",
+        ]},
+        {"title": "A TAÇA NO MEIO DE CAMPO", "scene": "modos", "tv": "futebol_estadio", "lines": [
+            "No apito final (e depois dos pênaltis), a IARA anuncia: FIM DE JOGO! VITÓRIA DE... e traz a taça do cristal.",
+            "O campeão levanta a taça com papel picado, o outro time fica de joelhos, e vem a foto com a imprensa.",
+            "A foto vai para a capa do JORNAL SOUL STRIKE. Nas regras do futebol: ENTRADA, FIM e NARRAÇÃO (CURTO no jogar de novo).",
+        ]},
+    ],
     "1.73.0": [
         {"title": "O COLISEU DAS ALMAS", "scene": "modos", "tv": "duelo_coliseu", "lines": [
             "Antes do ROUND 1 de todo duelo, o drone mergulha num coliseu em 3D, de noite, lotado e com tochas.",

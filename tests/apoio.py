@@ -22,6 +22,8 @@ from soulstrike import settings  # noqa: E402
 # Almas (os vídeos do começo e do fim) tem os testes dele, que ligam as opções (test_duelo_coliseu)
 settings.DEFAULTS["duelo_entrada"] = "desligada"
 settings.DEFAULTS["duelo_fim"] = "desligada"
+settings.DEFAULTS["futebol_entrada"] = "desligada"     # o mesmo para o Estádio Soul Strike (test_futebol_estadio)
+settings.DEFAULTS["futebol_fim"] = "desligada"
 settings._values = None
 
 segredos._hour = lambda: 12        # testes ao meio-dia: a vitrine não boceja de madrugada (segredo)

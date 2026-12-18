@@ -1,5 +1,5 @@
-"""A voz da IARA no tênis e no duelo: ela anuncia a entrada em quadra, o vencedor e a cerimônia do campeão
-(e, no duelo, o Coliseu das Almas: duelo_coliseu).
+"""A voz da IARA no tênis, no duelo e no futebol: ela anuncia a entrada em quadra, o vencedor e a cerimônia do
+campeão (no duelo, o Coliseu das Almas: duelo_coliseu; no futebol, o Estádio Soul Strike: futebol_estadio).
 
 As falas são arquivos prontos (assets/sounds/narracao/*.ogg), gerados uma vez por
 tools/gerar_narracao.py com uma voz sintética livre (Chatterbox pt-BR, licença MIT) e o tratamento
@@ -49,6 +49,12 @@ LINES = {
     "fim_duelo": ("Fim de duelo!", "FIM DE DUELO!", "pa", 0.85),
     "time_azul": ("Time azul!", "TIME AZUL!", "pa", 0.9),
     "time_vermelho": ("Time vermelho!", "TIME VERMELHO!", "pa", 0.9),
+    # o Estádio Soul Strike no futebol (futebol_estadio)
+    "estadio": ("Senhoras e senhores... bem-vindos ao Estádio Soul Strike!",
+                "SENHORAS E SENHORES... BEM-VINDOS AO ESTÁDIO SOUL STRIKE!", "pa", 0.8),
+    "entram": ("Entram em campo... os times!", "ENTRAM EM CAMPO... OS TIMES!", "pa", 0.85),
+    "sai_bola": ("Sai com a bola...", "SAI COM A BOLA...", "pa", 0.6),
+    "fim_jogo": ("Fim de jogo!", "FIM DE JOGO!", "pa", 0.85),
 }
 NAME_EMOTION = 0.9                      # o nome sai mais alto e esticado, de locutora
 # como a voz deve ler os nomes inventados (a legenda continua com o nome de verdade)

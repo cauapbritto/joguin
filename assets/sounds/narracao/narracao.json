@@ -36,10 +36,25 @@
    "dur": 0.714,
    "texto": "DEU COROA!"
   },
+  "entram": {
+   "file": "entram.ogg",
+   "dur": 1.742,
+   "texto": "ENTRAM EM CAMPO... OS TIMES!"
+  },
+  "estadio": {
+   "file": "estadio.ogg",
+   "dur": 3.728,
+   "texto": "SENHORAS E SENHORES... BEM-VINDOS AO ESTÁDIO SOUL STRIKE!"
+  },
   "fim_duelo": {
    "file": "fim_duelo.ogg",
    "dur": 0.708,
    "texto": "FIM DE DUELO!"
+  },
+  "fim_jogo": {
+   "file": "fim_jogo.ogg",
+   "dur": 0.713,
+   "texto": "FIM DE JOGO!"
   },
   "fim_partida": {
    "file": "fim_partida.ogg",
@@ -180,6 +195,11 @@
    "file": "revanche.ogg",
    "dur": 0.903,
    "texto": "TEMOS REVANCHE!"
+  },
+  "sai_bola": {
+   "file": "sai_bola.ogg",
+   "dur": 0.828,
+   "texto": "SAI COM A BOLA..."
   },
   "saque_de": {
    "file": "saque_de.ogg",

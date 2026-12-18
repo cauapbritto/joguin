@@ -590,6 +590,13 @@ def tv_tenis_cerimonia(screen, ui, rect, t):
         tv_tenis_entrada(screen, ui, rect, t)
 
 
+def tv_futebol_estadio(screen, ui, rect, t):
+    """FUTEBOL: a taça no Estádio Soul Strike (do vídeo do próprio fim); sem os vídeos, a batalha."""
+    from .. import futebol_estadio
+    if not futebol_estadio.draw_tv(screen, ui.assets, rect, t):
+        tv_batalha(screen, ui, rect, t)
+
+
 def tv_duelo_coliseu(screen, ui, rect, t):
     """DUELO: o Coliseu das Almas (a volta no campeão, do vídeo do próprio fim); sem os vídeos, a batalha."""
     from .. import duelo_coliseu
@@ -600,13 +607,14 @@ def tv_duelo_coliseu(screen, ui, rect, t):
 FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
            "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras, "tenis_super": tv_tenis_super,
            "tenis_entrada": tv_tenis_entrada, "tenis_cerimonia": tv_tenis_cerimonia,
-           "duelo_coliseu": tv_duelo_coliseu}
+           "duelo_coliseu": tv_duelo_coliseu, "futebol_estadio": tv_futebol_estadio}
 TV_TOPIC["tenis"] = "tenis"
 TV_TOPIC["tenis_quadras"] = "tenis"
 TV_TOPIC["tenis_super"] = "tenis"
 TV_TOPIC["tenis_entrada"] = "tenis"
 TV_TOPIC["tenis_cerimonia"] = "tenis"
 TV_TOPIC["duelo_coliseu"] = "duelos"
+TV_TOPIC["futebol_estadio"] = "futebol"
 FOOTAGE.update(plantao_extra.FOOTAGE)                    # a edição extraordinária da 1.56.0
 TV_TOPIC.update(plantao_extra.TOPIC)
 
