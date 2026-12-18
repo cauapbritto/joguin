@@ -73,6 +73,8 @@ class Session:
     cerimonia_de: tuple = None     # tênis: a dupla que já teve a cerimônia do campeão (o jogar de novo usa a CURTA)
     coliseu_entrada_de: tuple = None   # duelo: quem já entrou no Coliseu das Almas (a revanche usa a CURTA)
     coliseu_fim_de: tuple = None       # duelo: quem já teve o fim no Coliseu (o jogar de novo usa o CURTO)
+    estadio_entrada_de: tuple = None   # futebol: quem já entrou no Estádio Soul Strike (o jogar de novo usa a CURTA)
+    estadio_fim_de: tuple = None       # futebol: quem já levantou a taça no estádio (o jogar de novo usa o CURTO)
 
     @property
     def soccer(self):

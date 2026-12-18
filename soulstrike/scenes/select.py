@@ -564,6 +564,14 @@ class CharSelectScene(_MenuScene):
             length = settings.get("futebol_partida")
             label = {"tempo": "3 MIN", "penaltis": "3 MIN + PÊNALTIS"}.get(length, f"{length} GOLS")
             rows.append(("PARTIDA", label, self._cycle_length))
+        if self.soccer and not self.basket and not self.tennis and s.mode in ("soccer1", "soccer2"):
+            from .. import futebol_estadio as estadio    # o Estádio Soul Strike: começo e fim do futebol
+            rows.append(("ENTRADA", estadio.LABELS.get(settings.get("futebol_entrada"), "COMPLETA"),
+                         lambda step=1: self._cycle_setting("futebol_entrada", estadio.MODES, step)))
+            rows.append(("FIM", estadio.END_LABELS.get(settings.get("futebol_fim"), "COMPLETO"),
+                         lambda step=1: self._cycle_setting("futebol_fim", estadio.MODES, step)))
+            rows.append(("NARRAÇÃO", estadio.VOICE_LABELS[bool(settings.get("futebol_narracao"))],
+                         self._toggle_soccer_voice))
         if self._weapon_pick_mode:
             rows.append(("ARMAS", "A CADA ROUND" if settings.get("armas_por_round") else "FIXAS", self._toggle_weapons))
             from .. import duelo_coliseu as coliseu      # o Coliseu das Almas: começo e fim do duelo
@@ -610,6 +618,10 @@ class CharSelectScene(_MenuScene):
         cur = settings.get(key)
         i = order.index(cur) if cur in order else 0
         settings.change(key, order[(i + step) % len(order)])
+        self.sfx("click", 0.4)
+
+    def _toggle_soccer_voice(self, step=1):
+        settings.change("futebol_narracao", not settings.get("futebol_narracao"))
         self.sfx("click", 0.4)
 
     def _toggle_duel_voice(self, step=1):

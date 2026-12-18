@@ -710,14 +710,17 @@ def put(screen, cam, k, img, world_pt, glow_color=None, anchor=None):
     screen.blit(pygame.transform.scale(img, (w, h)), (round(x), round(y)))
 
 
-def draw_press(screen, cam, k, fire=()):
+def draw_press(screen, cam, k, fire=(), offset=(0, 0)):
     """A fila da imprensa de costas, entre a câmera e o campeão: silhuetas com a câmera no rosto e o
-    visor aceso, os flashes de quem dispara (`fire`) e dois microfones entrando por baixo."""
+    visor aceso, os flashes de quem dispara (`fire`) e dois microfones entrando por baixo. `offset` leva a
+    fila para outro lugar do mundo (o futebol usa a mesma fila no meio do campo)."""
+    ox, oy = offset
     body, rim, cam_c, lcd = (20, 18, 28), (88, 78, 108), (14, 14, 18), (150, 204, 255)
-    order = sorted(range(len(PRESS)), key=lambda j: -cam.depth((PRESS[j][0], PRESS[j][1], 0)))
+    order = sorted(range(len(PRESS)), key=lambda j: -cam.depth((PRESS[j][0] + ox, PRESS[j][1] + oy, 0)))
     spots = {}
     for j in order:
         x, y, h, style = PRESS[j]
+        x, y = x + ox, y + oy
         p = cam.project((x, y, 0))
         if p is None:
             continue
@@ -745,7 +748,7 @@ def draw_press(screen, cam, k, fire=()):
             g = TE.glow((255, 255, 236), 300)
             screen.blit(g, g.get_rect(center=spots[j]), special_flags=pygame.BLEND_RGB_ADD)
     for side, pos in MICS:
-        p = cam.project(pos)
+        p = cam.project((pos[0] + ox, pos[1] + oy, pos[2]))
         if p is None:
             continue
         px = cam.scale_at(p[2]) * k

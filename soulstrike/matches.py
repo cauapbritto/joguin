@@ -11,6 +11,7 @@ import pygame
 from . import config, hud, rare_fx, segredos, theme
 from . import crt, rumble, settings
 from . import duelo_coliseu as coliseu
+from . import futebol_estadio as estadio
 from . import tenis_narracao as narracao
 from .ai import BALL_DIFFICULTIES, FighterAI, SoccerAI
 from .arena import MAPS_BY_KEY, SOCCER_MAP, SOCCER_MAPS, Arena, Pitch
@@ -1232,6 +1233,130 @@ class SoccerMatch(Match):
         self.tape = deque(maxlen=REPLAY_FRAMES)     # os últimos quadros, para o replay do gol
         self.replay = None          # quadro do replay em andamento (None = sem replay)
         self.replay_pending = False
+        self.show = None            # o Estádio Soul Strike na tela (futebol_estadio): a entrada ou o fim
+        self.voz = narracao.Voz(self.assets, on=bool(settings.get("futebol_narracao")))
+        self.coin_team = None       # quem ganhou a moeda da entrada: sai com a bola no primeiro apito
+        self._end_after_penalties = False
+
+    # ── o Estádio Soul Strike (futebol_estadio) ──
+    @property
+    def in_intro(self):
+        """Um vídeo do estádio na tela: OK avança, START pula, a partida não anda."""
+        return self.show is not None
+
+    def intro_pair(self):
+        """Quem joga (time e personagem): no jogar de novo dos mesmos, a entrada e o fim são os curtos."""
+        return tuple(sorted((f.team, f.stats.key) for f in self.fighters))
+
+    def _show_mode(self, kind):
+        """(curto?) do trecho `kind` pelas regras, ou None se ele não acontece."""
+        if not estadio.is_match(self.session) or self.show is not None:
+            return None
+        mode = settings.get("futebol_entrada" if kind == "entrada" else "futebol_fim")
+        if mode not in estadio.MODES or mode == "desligada":
+            return None
+        attr = "estadio_entrada_de" if kind == "entrada" else "estadio_fim_de"
+        short = mode == "curta" or getattr(self.session, attr, None) == self.intro_pair()
+        if not estadio.available(kind, short):
+            if short or not estadio.available(kind, True):
+                return None
+            short = True
+        return short
+
+    def begin_intro(self):
+        """Antes do primeiro apito: a entrada no estádio. A PlayScene chama ao criar a partida."""
+        short = self._show_mode("entrada")
+        if short is None or self.frame:
+            return False
+        rematch = getattr(self.session, "estadio_entrada_de", None) == self.intro_pair()
+        self.show = estadio.Show(self, "entrada", short=short, rematch=rematch, voz=self.voz)
+        self.music = None               # a música do futebol entra na subida da câmera
+        self.camera.focus(self.focus_points(), instant=True)
+        return True
+
+    def begin_end(self, team, after_penalties=False, score=None):
+        """Depois do apito final (ou dos pênaltis): o campeão `team` levanta a taça. True se começou.
+        `score`: o placar da capa do jornal (nos pênaltis, o da disputa)."""
+        short = self._show_mode("fim")
+        if short is None or team is None:
+            return False
+        self._end_after_penalties = after_penalties
+        self.show = estadio.Show(self, "fim", short=short, winner=team, voz=self.voz, fade=not after_penalties,
+                                 score=score)
+        return True
+
+    def end_show(self, kind, skipped=False):
+        show = self.show
+        if show is None:
+            return
+        self.show = None
+        estadio.TE.set_ambience(self.assets, None)
+        humans = [f.slot for f in self.fighters if not f.is_cpu and f.slot]
+        if kind == "entrada":
+            self.session.estadio_entrada_de = self.intro_pair()
+            self.music = type(self).music
+            if skipped:
+                self.assets.music(self.music)
+            hub.set_phase("playing", active=humans)
+            for slot in humans:
+                hub.buzz(slot, "go", force=True)
+            self.coin_team = show.coin
+            self._coin_kickoff(show.coin)
+            return
+        self.session.estadio_fim_de = self.intro_pair()
+        if not self._end_after_penalties:
+            self._finish()
+
+    def next_intro(self):
+        if self.show is not None:
+            self.show.next_shot()
+
+    def skip_intro(self):
+        if self.show is not None:
+            self.show.skip()
+
+    def _intro_input(self):
+        for f, ctrl in self.controllers.items():
+            if f.is_cpu or not hasattr(ctrl, "pressed"):
+                continue
+            if ctrl.pressed("pause"):
+                self.skip_intro()
+                return
+            if ctrl.pressed("attack") or ctrl.pressed("confirm"):
+                self.next_intro()
+
+    def captain(self, team):
+        """O primeiro do time (quem tira a moeda e sai com a bola)."""
+        return next((f for f in self.fighters if f.team == team), None)
+
+    def start_spot(self, f, coin=None):
+        """Onde `f` fica no primeiro apito: o capitão do time da moeda atrás da bola; os outros, na largada."""
+        if coin is not None and f is self.captain(coin):
+            return estadio.kickoff_spot(coin)
+        return self.spawn_of.get(f, (f.x, f.y))
+
+    def _coin_kickoff(self, team):
+        """A moeda decidiu: o capitão do time sorteado começa com a bola no pé, no meio do campo."""
+        f = self.captain(team)
+        if f is None:
+            return
+        f.x, f.y = estadio.kickoff_spot(team)
+        f.vx = f.vy = 0
+        f.facing = (1.0, 0.0) if team == 0 else (-1.0, 0.0)
+        self.ball.reset(self.arena.width / 2, self.arena.height / 2)
+        self._take(f)
+        f.carry_dir = f.facing
+
+    def update(self):
+        if self.finished:
+            return
+        self.voz.update()
+        if self.show is not None:
+            self._intro_input()
+            if self.show is not None:
+                self.show.update()
+            return
+        super().update()
 
     @property
     def length_text(self):
@@ -2014,7 +2139,8 @@ class SoccerMatch(Match):
                            random.uniform(self.arena.height * 0.1, self.arena.height * 0.45), theme.TEAM_COLORS[team], 6,
                            speed=3, gravity=0.15, size=5)
             if self.ending == 0:
-                self._finish()
+                if self.penalties or not self.begin_end(self.result_team):
+                    self._finish()          # (com o estádio, o fim chama _finish depois da taça)
                 return
 
         if not self.ending:
@@ -2597,6 +2723,15 @@ class SoccerMatch(Match):
         self.finished = True
 
     def draw(self, screen, ui):
+        show = self.show
+        if show is not None and not show.shows_world():
+            show.draw(screen, ui)                   # o estádio com os jogadores por cima
+            return
+        self.draw_match(screen, ui)
+        if show is not None:
+            show.draw_over_world(screen, ui)        # o fim da subida: o vídeo some por cima do jogo
+
+    def draw_match(self, screen, ui):
         if self.replay is not None and self.tape:
             self._draw_replay(screen, ui)
             return

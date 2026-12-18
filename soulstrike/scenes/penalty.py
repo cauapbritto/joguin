@@ -748,6 +748,10 @@ class PenaltyScene(Scene):
                 lines.append((f"{t.label} {t.name}", f"{t.goals}/{t.kicks} · {t.saves} DEF"))
         result = Result(f"TIME {theme.TEAM_NAMES[team]} VENCEU", TEAM[team], winners, lines,
                         score=(s.goals(0), s.goals(1)))
+        begin_end = getattr(self.match, "begin_end", None)
+        if begin_end is not None and begin_end(team, after_penalties=True, score=(s.goals(0), s.goals(1))):
+            self.game.change(EstadioFimScene(self.game, self.match, result))     # a taça no Estádio Soul Strike
+            return
         self.game.change(ResultsScene(self.game, result))
 
     # ── celular ──────────────────────────────
@@ -1589,3 +1593,53 @@ def start_penalties(game):
     # o 1 x 1 é a mesma disputa, só que com um herói de cada lado
     mode = "penaltis" if session.mode == "penaltis1" else session.mode
     return PenaltyScene(game, teams, mode=mode, difficulty=session.difficulty)
+
+
+class EstadioFimScene(Scene):
+    """Depois dos pênaltis de uma partida de futebol: a taça no Estádio Soul Strike (futebol_estadio), que a
+    partida ainda guarda em match.show; no fim, a tela de resultado."""
+
+    music = None
+    phase = "story"
+    show_cursor = False
+
+    def __init__(self, game, match, result):
+        super().__init__(game)
+        self.match = match
+        self.result = result
+        self.left = False
+
+    def enter(self):
+        pygame.mouse.set_visible(False)
+
+    def handle(self, event):
+        if event.type == pygame.KEYDOWN:
+            if event.key in (pygame.K_ESCAPE, pygame.K_p):
+                self.match.skip_intro()
+            elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                self.match.next_intro()
+
+    def update(self):
+        super().update()
+        m = self.match
+        m.voz.update()
+        if m.show is not None:
+            for slot in self.active_slots():
+                inp = self.game.inputs[slot]
+                if inp.pressed("pause"):
+                    m.skip_intro()
+                    break
+                if inp.pressed("attack") or inp.pressed("confirm"):
+                    m.next_intro()
+            if m.show is not None:
+                m.show.update()
+        if m.show is None and not self.left:
+            self.left = True
+            from .play import ResultsScene
+            self.game.change(ResultsScene(self.game, self.result))
+
+    def draw(self, screen):
+        if self.match.show is not None:
+            self.match.show.draw(screen, self.ui)
+        else:
+            screen.fill((0, 0, 0))
