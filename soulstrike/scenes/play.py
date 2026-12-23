@@ -567,6 +567,11 @@ class ResultsScene(_MenuScene):
         hub.set_summary(self.summary)
 
     def handle(self, event):
+        # a mesma espera do controle vale para o teclado: ESPAÇO (esquiva/corte do P1) e ENTER
+        # (MARCAR do P2 no futebol) também escolhem neste menu, e quem ainda estava apertando no
+        # apito final caía direto na REVANCHE sem ver o resultado
+        if self.ticks <= self.GRACE and event.type == pygame.KEYDOWN:
+            return
         choice = self.menu.handle(event, self.sfx)
         if choice:
             self._choose(choice)

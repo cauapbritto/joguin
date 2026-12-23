@@ -811,6 +811,8 @@ class CharSelectScene(_MenuScene):
 
         if all(c.ready for c in self.cards) and not self.rules_open:
             self.countdown += 1
+            if self.luta:
+                self._warm_luta()
             if self.countdown >= 50:
                 if self.campaign:
                     from .campaign import start_campaign
@@ -838,6 +840,19 @@ class CharSelectScene(_MenuScene):
                 self.game.change(VersusScene(self.game))
         else:
             self.countdown = 0
+
+    def _warm_luta(self, per_tick=3):
+        """Desenha uns quadros dos lutadores por vez durante o PREPARANDO A PARTIDA: desenhar
+        todos de uma vez ao abrir a luta congelava a tela por quase 1 s."""
+        from ..luta import Bank
+        from .luta import fighter_key
+        for card in self.cards:
+            key = fighter_key(card.setup.char)
+            for name in Bank.missing(key)[:per_tick]:
+                Bank.get(key, name)
+                per_tick -= 1
+            if per_tick <= 0:
+                return
 
     # ── desenho ──────────────────────────────
     def draw(self, screen):
