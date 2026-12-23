@@ -83,14 +83,21 @@ class Bank:
 
     @classmethod
     def preload(cls, char):
-        for name in luta_poses.names(char):
+        for name in cls.missing(char):
             cls.get(char, name)
+
+    @classmethod
+    def missing(cls, char):
+        """Os quadros que preload desenha e ainda não estão prontos (a escolha de personagem
+        desenha uns por quadro enquanto conta PREPARANDO A PARTIDA, para a luta não abrir travando)."""
+        names = list(luta_poses.names(char))
         q = luta_poses.QUARTERS
         walk = ("andar1", "andar2", "andar3", "andar4")
         for n in range(1, q):        # respirar e andar aparecem o tempo todo: já ficam prontos
-            cls.get(char, luta_poses.mid("guarda", "guarda2", n))
+            names.append(luta_poses.mid("guarda", "guarda2", n))
             for i in range(4):
-                cls.get(char, luta_poses.mid(walk[i], walk[(i + 1) % 4], n))
+                names.append(luta_poses.mid(walk[i], walk[(i + 1) % 4], n))
+        return [n for n in names if (char, n) not in cls._cache]
 
 
 # ── golpes ────────────────────────────────────────────────────────────

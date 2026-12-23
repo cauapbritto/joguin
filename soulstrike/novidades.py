@@ -12,6 +12,13 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.74.1": [
+        {"title": "CONSERTOS", "scene": "modos", "lines": [
+            "No fim da partida, ESPAÇO e ENTER no teclado não pulam mais direto para a REVANCHE: dá para ver o resultado.",
+            "O jogo não congela mais por quase 1 segundo quando a música troca, como no fim do Coliseu e do Estádio.",
+            "A LUTA abre sem travar: os lutadores ficam prontos enquanto aparece PREPARANDO A PARTIDA.",
+        ]},
+    ],
     "1.74.0": [
         {"title": "O ESTÁDIO SOUL STRIKE", "scene": "modos", "tv": "futebol_estadio", "lines": [
             "Antes do primeiro apito do futebol, o drone desce sobre um estádio em 3D, lotado, com telão e traves de verdade.",

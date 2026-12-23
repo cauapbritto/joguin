@@ -2,6 +2,7 @@
 import io
 import json
 import re
+import time
 import unicodedata
 
 import pygame
@@ -106,6 +107,7 @@ class Assets:
         self.wall_textures = {}
         self._qr = {}
         self._music = None
+        self._music_fade_end = 0.0      # até quando a música de antes está sumindo (fadeout)
 
     # ── carga ────────────────────────────────
     def load_steps(self):
@@ -317,14 +319,20 @@ class Assets:
         path = config.SOUNDS_DIR / MUSIC_FILES[name] if name in MUSIC_FILES else None
         try:
             if layers and all(p.is_file() for p in layers):
-                pygame.mixer.music.fadeout(600)
+                self._fade_music(600)
                 self.mixer.paused = False
                 self.mixer.start_layers(layers)
                 return
             self.mixer.stop_layers(600)
             if path is None or not path.is_file():
-                pygame.mixer.music.fadeout(600)
+                self._fade_music(600)
                 return
+            if time.monotonic() < self._music_fade_end:
+                # o pygame.mixer.music.load espera a música de antes terminar de sumir: o jogo
+                # inteiro congelava até 1 s (fim do Coliseu > resultado, tela de resultado > partida).
+                # Cortar o finzinho do fadeout é imperceptível, e a nova entra com fade de qualquer jeito.
+                pygame.mixer.music.stop()
+                self._music_fade_end = 0.0
             pygame.mixer.music.load(str(path))
             self.mixer.paused = False
             pygame.mixer.music.set_volume(self.mixer.music_volume())
@@ -350,8 +358,14 @@ class Assets:
         self.mixer.music_name = None
         self.mixer.ambience(None)
         if pygame.mixer.get_init():
-            pygame.mixer.music.fadeout(fade_ms)
+            self._fade_music(fade_ms)
             self.mixer.stop_layers(fade_ms)
+
+    def _fade_music(self, fade_ms):
+        """Some com a música de arquivo e anota até quando (veja music: o load espera o fadeout)."""
+        if pygame.mixer.music.get_busy():
+            self._music_fade_end = time.monotonic() + fade_ms / 1000
+        pygame.mixer.music.fadeout(fade_ms)
 
     # ── QR code ──────────────────────────────
     def qr(self, url, module=4, dark=(13, 11, 18), light=(234, 226, 206)):
