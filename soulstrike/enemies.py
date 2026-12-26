@@ -106,7 +106,7 @@ def tint_sprites(sprite_set, tint=SHADOW_TINT, eyes=SHADOW_EYES):
     poses = {d: {kind: [_shadow(img, tint, eyes, halo, sprite_set.glow) for img in imgs]
                  for kind, imgs in kinds.items()}
              for d, kinds in sprite_set.poses.items()}
-    return SpriteSet(poses=poses, hands=sprite_set.hands)
+    return SpriteSet(poses=poses, hands=sprite_set.hands, heads=getattr(sprite_set, "heads", None))
 
 
 def _shadow(img, tint, eyes, halo, glow):

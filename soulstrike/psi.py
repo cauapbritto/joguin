@@ -29,6 +29,70 @@ MUTE = 3 * config.FPS                # sem atacar (conta junto com o tempo parad
 IMMUNE = 6 * config.FPS              # depois de travado, o mesmo alvo não trava de novo por um tempo
 
 
+HELMET = "Capacete Psi"
+HELMET_TOP = 10                      # o quadro do capacete começa 10 px (4 de arte + margem) acima da cabeça
+_helmet_art = {}
+
+
+def helmet_image(direction):
+    """O capacete vestido, visto da direção (a esquerda é a direita espelhada), ou None."""
+    if direction not in _helmet_art:
+        side = "direita" if direction == "esquerda" else direction
+        path = config.ASSETS_DIR / "weapons" / f"capacete_psi_cabeca_{side}.png"
+        try:
+            img = pygame.image.load(str(path))
+            if pygame.display.get_surface() is not None:
+                img = img.convert_alpha()
+        except (OSError, pygame.error):
+            img = None
+        if img is not None and direction == "esquerda":
+            img = pygame.transform.flip(img, True, False)
+        _helmet_art[direction] = img
+    return _helmet_art[direction]
+
+
+def wears_helmet(fighter):
+    """A Marião (ou quem tiver a folha com a cabeça marcada) usa o capacete na cabeça,
+    não na mão: as ondas saem dele."""
+    w = fighter.weapon
+    return (w is not None and w.name == HELMET and getattr(fighter, "armed", True)
+            and getattr(fighter.sprites, "heads", None) is not None)
+
+
+def draw_helmet(surf, fighter, base, direction, kind, index, scale, ticks):
+    """Desenha o capacete na cabeça e, carregando, os anéis da mente saindo dele."""
+    spot = fighter.sprites.head(direction, kind, index)
+    img = helmet_image(direction)
+    if spot is None or img is None:
+        return
+    cx, top = base[0] + spot[0] * scale, base[1] + spot[1] * scale
+    if scale != 1.0:
+        img = pygame.transform.scale(img, (round(img.get_width() * scale), round(img.get_height() * scale)))
+    surf.blit(img, img.get_rect(midtop=(round(cx), round(top - HELMET_TOP * scale))))
+    charge = getattr(fighter, "bow_draw", 0)
+    if charge > 0:                              # concentrando: anéis lilases saindo da joia
+        from .fighter import BOW_FULL
+        t = min(1.0, charge / BOW_FULL)
+        gem = (round(cx), round(top - 2 * scale))
+        for k in range(1 + round(2 * t)):
+            r = 4 + ((ticks * (1 + t) + k * 7) % 18)
+            color = PSI_L if t >= FULL and (ticks // 3) % 2 else (PSI if k % 2 == 0 else PSI_D)
+            pygame.draw.circle(surf, color, gem, round(r * scale), 1)
+        pygame.draw.circle(surf, PSI_L, gem, 2 + round(2 * t))
+
+
+def head_lift(fighter):
+    """Quanto a joia do capacete fica acima do ponto de onde os tiros saem (None sem capacete)."""
+    if not wears_helmet(fighter):
+        return None
+    direction = fighter._direction()
+    spot = fighter.sprites.head(direction, "psi", 0)
+    if spot is None:
+        return None
+    from .fighter import FEET
+    return max(0.0, -(FEET + 2 + spot[1] - 2) - 4)
+
+
 def apply_wave(target, power, match):
     """O que a onda faz em quem ela pega, conforme a carga. Devolve o texto que aparece."""
     if power >= FULL:
@@ -54,13 +118,29 @@ class PsiWave(Projectile):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.radius = 6 + round(6 * self.power)
+        self.lift = 0.0                         # saiu do capacete: começa na altura da cabeça e desce
+
+    @classmethod
+    def launch(cls, match, owner, weapon, direction, damage, target=None, power=1.0, explosive=False):
+        lift = head_lift(owner)
+        if lift is None:
+            return super().launch(match, owner, weapon, direction, damage, target, power, explosive)
+        dx, dy = direction
+        proj = cls(owner, weapon, owner.x + dx * 6, owner.y + dy * 6 - 4, dx, dy, cls.speed_for(weapon, power),
+                   damage, target, power, explosive)
+        proj.lift = lift
+        proj.on_launch(match)
+        return proj
+
+    def _draw_y(self):
+        return self.y - self.lift * max(0.0, 1 - self.age / 14)
 
     @staticmethod
     def speed_for(weapon, power):
         return weapon.bullet_speed * (0.9 + 0.3 * power)
 
     def on_launch(self, match):
-        match.burst(self.x, self.y, PSI, 3 + round(8 * self.power), speed=2.5)
+        match.burst(self.x, self._draw_y(), PSI, 3 + round(8 * self.power), speed=2.5)
 
     def on_hit(self, target, match):
         word = apply_wave(target, self.power, match)
@@ -75,10 +155,10 @@ class PsiWave(Projectile):
     def update(self, match):
         super().update(match)
         if self.age % 3 == 0:
-            match.particles.append(Particle(self.x, self.y, -self.vx * 0.05, -self.vy * 0.05, PSI_D, 10, 2))
+            match.particles.append(Particle(self.x, self._draw_y(), -self.vx * 0.05, -self.vy * 0.05, PSI_D, 10, 2))
 
     def draw(self, surf, camera):
-        sx, sy = self.x - camera.x, self.y - camera.y
+        sx, sy = self.x - camera.x, self._draw_y() - camera.y
         ang = math.atan2(self.vy, self.vx)
         grow = min(1.0, self.age / 12)
         for k, color in enumerate((PSI_D, PSI, PSI_L)):

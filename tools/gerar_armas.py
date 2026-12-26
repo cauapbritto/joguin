@@ -437,6 +437,52 @@ def capacete_psi():
     return s.finish(), (1, 7)
 
 
+HELMET_ROWS = {
+    # capacete na cabeça da Marião (14 x 9 de frente/costas, 13 x 9 de lado olhando para a direita):
+    # cúpula de metal, faixa na testa com a joia Ψ e as peças que descem sobre as orelhas
+    "frente": ["....DDDDDD....",
+               "..DMLLLLLLMD..",
+               ".DMLLMMMMMMMD.",
+               ".DMMMMQQMMMMD.",
+               "DMMMMQPPQMMMMD",
+               "DBBBBPWPPBBBBD",
+               "MD...RPPR...DM",
+               "MD....RR....DM",
+               "DD..........DD"],
+    "costas": ["....DDDDDD....",
+               "..DMLLLLLLMD..",
+               ".DMLLMMMMMMMD.",
+               ".DMMMMMMMMMMD.",
+               "DMMMMMMMMMMMMD",
+               "DBBBBBBBBBBBBD",
+               "MD..........DM",
+               "MD..........DM",
+               "DD..........DD"],
+    "direita": ["...DDDDDD....",
+                ".DMLLLLLLMD..",
+                "DMLLMMMMMMMD.",
+                "DMMMMMMMMQQD.",
+                "DMMMMMMMQPPQD",
+                "DBBBBBBBBPWPB",
+                "...DMMD..RPR.",
+                "...DMMD......",
+                "...DDDD......"],
+}
+
+
+def capacete_psi_cabeca():
+    """O Capacete Psi vestido (o jogo põe na cabeça da Marião quando ela está com ele):
+    {direção: imagem}. O topo do quadro fica 4 pixels de arte acima do topo da cabeça."""
+    palette = {"D": (140, 144, 170), "M": (214, 218, 236), "L": (240, 242, 252), "B": (172, 120, 236),
+               "P": PSI_C, "Q": PSI_CL, "R": PSI_CD, "W": (255, 255, 255)}
+    out = {}
+    for direction, rows in HELMET_ROWS.items():
+        s = Sprite(len(rows[0]), len(rows))
+        s.paint(rows, palette)
+        out[direction] = s.finish()
+    return out
+
+
 # ── armas raras (baú da campanha) ─────────────
 FIRE, FIRE_L = (234, 104, 44), (252, 200, 72)
 BOLT, BOLT_L = (246, 214, 70), (255, 250, 210)
@@ -1340,6 +1386,8 @@ def main():
         pygame.image.save(surf, str(OUT / fname))
         grips[name] = {"file": fname, "grip": list(grip), "detail": DETAIL}
     (OUT / "grips.json").write_text(json.dumps(grips, ensure_ascii=False, indent=1), encoding="utf-8")
+    for direction, surf in capacete_psi_cabeca().items():          # vestido, não vai na mão
+        pygame.image.save(surf, str(OUT / f"capacete_psi_cabeca_{direction}.png"))
     print(f"{len(grips)} armas em {OUT}")
 
 

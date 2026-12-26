@@ -1432,6 +1432,11 @@ class Fighter(Entity):
             return "ataque", 0                       # inimigo preparando o golpe
         if self.kick_cd > 6:
             return "ataque", 1 if self.kick_cd > 10 else 2     # chute / cabeçada no futebol
+        if (self.bow_draw > 0 or self.shoot_flash > 0) and psi.wears_helmet(self) and self.sprites.has_pose("psi"):
+            # Capacete Psi: mão na têmpora concentrando (andando ou parada)
+            if self.moving or self.trail:
+                return "psi_andar", self.anim_frame
+            return "psi", 1 if self.shoot_flash > 0 else 0
         if self.shoot_flash > 0 and not self.moving:
             return "ataque", 1 if self.shoot_flash > 2 else 2  # parado, o tiro mexe o corpo todo
         if self.bow_draw > 0 and not self.moving:
@@ -1476,6 +1481,9 @@ class Fighter(Entity):
         ticks = self.age
         art = self.weapon_art_name()
         show_weapon = self.armed and art is not None and self.type_timer <= 0    # digitando: mãos no notebook
+        helmet = psi.wears_helmet(self)
+        if helmet:
+            show_weapon = False                      # o Capacete Psi vai na cabeça, não na mão
         sx, sy = round(self.x - camera.x), round(self.y - camera.y)
         feet = sy + FEET
         direction = self._direction()
@@ -1554,6 +1562,8 @@ class Fighter(Entity):
             draw_uniform(surf, rect, direction)
         if self.uno_hits > 0 and self.cloak < 0.5 and not self.spin:
             draw_uno(surf, rect, direction, self.uno_hits)
+        if helmet and self.cloak < 0.5 and not self.spin:
+            psi.draw_helmet(surf, self, base, direction, kind, index, scale, ticks)
         if riding:                                     # a moto na frente das pernas (ele vai sentado)
             if dodging_moto:
                 t = 1 - self.dash_timer / max(1, self.dash_len)

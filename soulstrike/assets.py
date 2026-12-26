@@ -43,12 +43,13 @@ class SpriteSet:
     """Quadros de um personagem nas quatro direções, separados por pose:
     andar, parado, ataque, dano e esquiva (folhas novas) ou só andar (arte antiga)."""
 
-    def __init__(self, frames=None, poses=None, hands=None, glow=()):
+    def __init__(self, frames=None, poses=None, hands=None, glow=(), heads=None):
         if poses is None:
             poses = {d: {"andar": list(imgs)} for d, imgs in frames.items()}
         self.poses = poses                       # {direção: {pose: [Surface, ...]}}
         self.frames = {d: kinds["andar"] for d, kinds in poses.items()}
         self.hands = hands                       # {direção: {pose: [(dx, dy), ...]}} ou None
+        self.heads = heads                       # topo da cabeça, igual às mãos (só quem veste capacete)
         self.glow = tuple(glow)                  # cores dos olhos (acendem na alma corrompida)
         self._flash = {}
         self.cache = {}                          # imagens derivadas prontas (ex.: caído no chão)
@@ -79,7 +80,19 @@ class SpriteSet:
         spots = self.hands.get(direction, {}).get(kind) or self.hands.get(direction, {}).get("andar")
         if not spots:
             return None
-        return spots[index % len(spots)] if kind == "andar" else spots[min(index, len(spots) - 1)]
+        return spots[index % len(spots)] if kind in ("andar", "psi_andar") else spots[min(index, len(spots) - 1)]
+
+    def head(self, direction, kind, index):
+        """Meio do topo da cabeça, como em hand() (None se a folha não marca a cabeça)."""
+        if self.heads is None:
+            return None
+        spots = self.heads.get(direction, {}).get(kind) or self.heads.get(direction, {}).get("andar")
+        if not spots:
+            return None
+        return spots[index % len(spots)] if kind in ("andar", "psi_andar") else spots[min(index, len(spots) - 1)]
+
+    def has_pose(self, kind):
+        return kind in self.poses.get("frente", {})
 
     def flash(self, direction, index, kind="andar"):
         """Silhueta branca do quadro (usada quando o personagem leva dano)."""
@@ -417,7 +430,7 @@ def load_sheet(name, image=None):
     if sheet.get_width() < cw * sum(n for _, n in poses) or sheet.get_height() < ch * len(SHEET_DIRECTIONS):
         return None
     f = SHEET_FACTOR // info.get("detail", 1)    # folha em dobro de detalhe já vem no tamanho da tela
-    frames, hands = {}, {}
+    frames = {}
     for row, direction in enumerate(SHEET_DIRECTIONS):
         frames[direction], col = {}, 0
         for kind, n in poses:
@@ -427,18 +440,27 @@ def load_sheet(name, image=None):
                 cells.append(pygame.transform.scale(cell, (cw * f, ch * f)))
                 col += 1
             frames[direction][kind] = cells
-    raw_hands = info.get("hand", {})
+    hands = _spots(info.get("hand", {}), poses, cw, ch, f)
+    heads = _spots(info.get("head", {}), poses, cw, ch, f)
+    return SpriteSet(poses=frames, hands=hands or None, glow=[tuple(c) for c in info.get("eyes", ())],
+                     heads=heads or None)
+
+
+def _spots(raw, poses, cw, ch, f):
+    """Pontos marcados na folha (mão, cabeça) em pixels de tela a partir do meio de baixo do
+    quadro, por direção e pose; a esquerda é a direita espelhada."""
+    out = {}
     for direction in SHEET_DIRECTIONS:
-        source = raw_hands.get("direita" if direction == "esquerda" else direction)
+        source = raw.get("direita" if direction == "esquerda" else direction)
         if not source:
             continue
         mirror = -1 if direction == "esquerda" else 1
         spots = [(mirror * (x - cw / 2) * f, (y - ch) * f) for x, y in source]
-        hands[direction], col = {}, 0
+        out[direction], col = {}, 0
         for kind, n in poses:
-            hands[direction][kind] = spots[col:col + n]
+            out[direction][kind] = spots[col:col + n]
             col += n
-    return SpriteSet(poses=frames, hands=hands or None, glow=[tuple(c) for c in info.get("eyes", ())])
+    return out
 
 
 def window_icon(size=32):

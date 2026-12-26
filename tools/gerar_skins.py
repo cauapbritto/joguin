@@ -395,7 +395,7 @@ _mar = recolor("mariao", {
     "blouse, pants, shoes = (118, 86, 160), (58, 56, 76), (60, 40, 40)":
         "blouse, pants, shoes = (150, 100, 230), (72, 42, 120), (236, 230, 240)",
     "uni(p, (214, 212, 222), \"dark\")": "uni(p, (232, 196, 96), \"dark\")",
-    "(\"parado\", \"andar\", \"espera\", \"dano\")": "()",          # a heroína não leva a prancheta
+    "(\"parado\", \"andar\", \"espera\", \"dano\", \"psi\", \"psi_andar\")": "()",          # a heroína não leva a prancheta
     "c.px(x + 1, y + 3, (60, 110, 200))": "c.px(x + 1, y + 3, (255, 220, 110))",
 })
 
@@ -447,6 +447,8 @@ def mariao_psi(p):
     elif p.side:
         c.rect(hx + hw - 3, hy - 1, 2, 2, PSI)
         c.px(hx + hw - 3, hy - 1, PSI_L)
+    if p.temple:                                                             # a mão na têmpora fica por cima de tudo
+        gs.temple_arm(c, p, gs.uni(p, (92, 56, 150)), gs.MARIAO_SKIN, cuff=gs.uni(p, (232, 196, 96), "dark"))
     return c
 
 
@@ -471,10 +473,13 @@ def build(skin):
     gs.CHARACTERS[name] = (draw, wide, list(base_glow) + list(glow))
     gs.HD.add(name)
     gs.VARIANTS = gs.VARIANTS + (name,)          # as poses do esporte também
+    if hero in gs.EXTRA_POSES:                   # e as poses só do herói (mesma folha que a dele)
+        gs.EXTRA_POSES[name] = gs.EXTRA_POSES[hero]
     try:
         return gs.build_sheet(name)
     finally:
         del gs.CHARACTERS[name]
+        gs.EXTRA_POSES.pop(name, None)
 
 
 def main():

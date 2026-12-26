@@ -63,6 +63,44 @@ class FichaTest(unittest.TestCase):
         self.assertEqual(SUPERS["mariao"].effect, "hipnose")
 
 
+class CapaceteNaCabecaTest(unittest.TestCase):
+    def test_vai_na_cabeca_e_a_mao_vai_na_tempora(self):
+        match, ela, _ = duelo()
+        self.assertTrue(psi.wears_helmet(ela))
+        self.assertIsNotNone(ela.sprites.head("direita", "psi", 0))
+        self.assertIsNotNone(psi.helmet_image("esquerda"))
+        ela.bow_draw = BOW_FULL // 2
+        self.assertEqual(ela._pose(), ("psi", 0))
+        ela.moving = True
+        self.assertEqual(ela._pose()[0], "psi_andar")
+        match.draw(match.game.screen, match.game.ui)        # desenha sem erro, com os anéis carregando
+
+    def test_a_onda_sai_da_cabeca(self):
+        match, ela, alvo = duelo()
+        ela.face(alvo)
+        ela.bow_draw = BOW_FULL
+        ela._release_bow(match)
+        wave = [b for b in match.bullets if isinstance(b, psi.PsiWave)][-1]
+        self.assertGreater(wave.lift, 15)
+        self.assertLess(wave._draw_y(), wave.y)
+        passo(match, 20)
+        self.assertEqual(wave._draw_y(), wave.y)          # e desce para a altura dos tiros
+
+    def test_com_o_tridente_nao_usa_capacete(self):
+        _, ela, _ = duelo()
+        ela.weapon_index = 1
+        self.assertEqual(ela.weapon.name, "Tridente Psi")
+        self.assertFalse(psi.wears_helmet(ela))
+
+    def test_outro_heroi_com_o_capacete_segura_na_mao(self):
+        _, guerreiro, _ = duelo("guerreiro", "mariao")
+        guerreiro.loadout = (MARIAO.weapons[0],)
+        guerreiro.bag = None
+        guerreiro.weapon_index = 0
+        self.assertEqual(guerreiro.weapon.name, "Capacete Psi")
+        self.assertFalse(psi.wears_helmet(guerreiro))
+
+
 class CapacetePsiTest(unittest.TestCase):
     def onda(self, power):
         match, p1, p2 = duelo()
