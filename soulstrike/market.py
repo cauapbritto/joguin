@@ -26,6 +26,7 @@ VITRINE_COST = 40
 SURPRISE_COST = 25                                  # ARMA SURPRESA: uma arma qualquer cai no chão
 ENERGY_COST = 20                                    # ENERGIA: mesmo preço da poção...
 ENERGY_REFILL = 100                                 # ... e enche metade da barra (200), como a poção na vida
+MARIAO_DISCOUNT = 0.85                              # a Marião é empreendedora: 15% de desconto na loja
 GIFT = 20                                           # DOAR: almas passadas a um companheiro
 FORGE_COST = (40, 80, 140)                          # +1, +2, +3
 FORGE_DAMAGE = 0.15                                 # dano a mais por nível
@@ -383,6 +384,8 @@ class MarketMenu:
             return self._altar()
         out = self._shop() if self.stall.kind == "loja" else self._forge()
         mult = getattr(self.run, "price_mult", 1.0)          # Ibrahin e Borba: tudo mais caro
+        if self.stall.kind == "loja" and getattr(self.fighter.stats, "key", "") == "mariao":
+            mult *= MARIAO_DISCOUNT                            # Marião, a empreendedora: desconto na loja
         if mult != 1.0:
             for e in out:
                 if e.cost > 0:

@@ -141,6 +141,11 @@
    "dur": 0.762,
    "texto": "GUERREIRO!"
   },
+  "nome_mariao": {
+   "file": "nome_mariao.ogg",
+   "dur": 0.778,
+   "texto": "MARIÃO!"
+  },
   "nome_matador": {
    "file": "nome_matador.ogg",
    "dur": 0.825,

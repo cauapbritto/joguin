@@ -387,6 +387,69 @@ def tita_momo(p):
     return c
 
 
+# ───────────────────────── 9. MARIÃO MENTE SUPREMA (cupom) ─────────────────────────
+PSI, PSI_L, PSI_D, PSI_GOLD = (190, 120, 255), (236, 214, 255), (100, 56, 170), (255, 220, 110)
+_mar = recolor("mariao", {
+    "uni(p, (236, 234, 240))": "uni(p, (92, 56, 150))",
+    "uni(p, (200, 198, 212), \"dark\")": "uni(p, (62, 34, 108), \"dark\")",
+    "blouse, pants, shoes = (118, 86, 160), (58, 56, 76), (60, 40, 40)":
+        "blouse, pants, shoes = (150, 100, 230), (72, 42, 120), (236, 230, 240)",
+    "uni(p, (214, 212, 222), \"dark\")": "uni(p, (232, 196, 96), \"dark\")",
+    "(\"parado\", \"andar\", \"espera\", \"dano\")": "()",          # a heroína não leva a prancheta
+    "c.px(x + 1, y + 3, (60, 110, 200))": "c.px(x + 1, y + 3, (255, 220, 110))",
+})
+
+
+def _psi_cape(c, p):
+    x, y, w, h = p.torso
+    cape = (150, 90, 210)
+    if p.side:
+        back = 1 if p.wave < 0 or p.dash else 0
+        c.rect(x - 3 - back, y, 4, 14, shade(cape, -16))
+        c.rect(x - 3 - back, y + 13, 3, 1, PSI_GOLD)
+    elif p.dir == "frente":
+        c.rect(x - 2, y + 1, w + 4, 13, shade(cape, -30))
+        c.rect(x - 2, y + 13, w + 4, 1, PSI_GOLD)
+
+
+def _psi_mark(c, x, y, color):
+    """Ψ de 3x3."""
+    c.px(x, y, color)
+    c.px(x + 2, y, color)
+    c.rect(x, y + 1, 3, 1, color)
+    c.px(x + 1, y, color)
+    c.px(x + 1, y + 2, color)
+
+
+def mariao_psi(p):
+    c = under(_mar, _psi_cape)(p)
+    x, y, w, h = p.torso
+    hx, hy, hw, hh = p.head
+    if p.dir == "costas":                                                    # capa por cima das costas
+        cape = (150, 90, 210)
+        c.rect(x - 1, y + 2, w + 2, 13, cape)
+        c.rect(x, y + 2, 1, 13, shade(cape, 30))
+        c.rect(x - 1, y + 14, w + 2, 1, PSI_GOLD)
+        gs._mariao_hair_top(c, p)                                            # o cabelo comprido cai por cima da capa
+    elif p.dir == "frente":
+        _psi_mark(c, x + w // 2 - 1, y + 2, PSI_GOLD)                       # Ψ dourado no peito
+    c.rect(x, y + h - 1, w, 1, PSI_GOLD)                                     # cinto dourado
+    # Capacete Psi: tiara de metal com o Ψ brilhando na testa
+    metal = (214, 218, 236)
+    c.rect(hx, hy + 1, hw, 1, metal)
+    if p.dir == "frente":
+        c.rect(hx, hy + 2, 1, 2, metal)
+        c.rect(hx + hw - 1, hy + 2, 1, 2, metal)
+        c.rect(hx + hw // 2 - 1, hy - 1, 2, 2, PSI)
+        c.px(hx + hw // 2 - 1, hy - 2, PSI_L)
+        c.px(hx + hw // 2, hy - 2, PSI)
+        c.px(hx + hw // 2 - 1, hy - 1, PSI_L)
+    elif p.side:
+        c.rect(hx + hw - 3, hy - 1, 2, 2, PSI)
+        c.px(hx + hw - 3, hy - 1, PSI_L)
+    return c
+
+
 # skin -> (herói, desenho, cores que brilham além das do herói)
 SKINS = {
     "albeguinio_hacker": ("albeguinio", albeguinio_hacker, [CODE, CODE_L]),
@@ -397,6 +460,7 @@ SKINS = {
     "atirador_cangaceiro": ("atirador", atirador_cangaceiro, []),
     "tanque_obsidiana": ("tanque", tanque_obsidiana, [(255, 70, 60), (170, 90, 255)]),
     "tita_momo": ("tita", tita_momo, []),
+    "mariao_psi": ("mariao", mariao_psi, [PSI, PSI_L]),
 }
 
 

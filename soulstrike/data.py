@@ -52,7 +52,7 @@ SHOT_SOUNDS = {
     "foice": "arremesso", "neve": "arremesso",
     "orbe": "magia", "cranio": "magia", "lanterna": "magia", "colmeia": "magia",
     "cristal": "gelo", "estalactite": "gelo", "espelho": "gelo",
-    "raio": "eletrico", "raio_supremo": "eletrico", "pulso": "eletrico",
+    "raio": "eletrico", "raio_supremo": "eletrico", "pulso": "eletrico", "psi": "magia",
     "chama": "fogo",
     # forjadas (forged.py)
     "onda_solar": "fogo", "dragao": "fogo", "mil_almas": "arco", "vazio": "tiro_forte", "inverno": "gelo",
@@ -171,6 +171,13 @@ CHARACTERS = (
                    (_ranged("Pacote de Dados", 10, 11, 16, "plasma", mag=8, reload=60,
                             note="Pacote rápido, pente curto, recarga rápida."),
                     _melee("Teclado Mecânico", 22, 56)), "cauanzera_ti"),
+    # a psicóloga da turma (entrou depois: fica no fim para não mudar os índices). Suporte: fortalece os
+    # amigos com a Sessão e controla os inimigos com as ondas do Capacete Psi
+    CharacterStats("mariao", "Marião", 115, 3.8, (176, 124, 236),
+                   "Sessão", "Aura de 4s: ela e os amigos perto ficam mais fortes e rápidos. Loja 15% mais barata.",
+                   (_ranged("Capacete Psi", 7, 9, 26, "psi", mag=4, reload=80, charge=True,
+                            note="Segure: lento, controle invertido e, cheio, trava e deixa sem atacar."),
+                    _melee("Tridente Psi", 20, 72, cooldown=20)), "mariao"),
 )
 SOCCER_STARS = tuple(c.key for c in CHARACTERS if c.soccer_only)
 FIGHTERS = tuple(c for c in CHARACTERS if not c.soccer_only)     # quem luta (duelo e campanha)

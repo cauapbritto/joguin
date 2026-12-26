@@ -33,6 +33,8 @@ SKINS = {s.key: s for s in (
          "CABELO EM CHAMA, VEIOS DE LAVA E BRASAS SUBINDO", (255, 150, 50)),
     Skin("borba_ouro", "borba", "BORBA JR EXECUTIVO DE OURO", 0, "rara",
          "TERNO DOURADO, GRAVATA E MOEDAS BRILHANDO", (240, 200, 80)),
+    Skin("mariao_psi", "mariao", "MARIÃO MENTE SUPREMA", 0, "rara",
+         "MACACÃO ROXO, CAPA, TIARA PSI E SÍMBOLOS FLUTUANDO", (190, 120, 255)),
     Skin("fantasma_lencol", "fantasma", "FANTASMA LENÇOL DA VÓ", 300, "loja",
          "LENÇOL DE FLORZINHA COM BARRINHA DE CROCHÊ", (236, 110, 150)),
     Skin("atirador_cangaceiro", "atirador", "ATIRADOR CANGACEIRO", 300, "loja",
@@ -211,6 +213,19 @@ def _confete(surf, rect, t):
         surf.fill(PENAS[i % 5], (round(x), round(y), 2 if i % 2 else 1, 1 if i % 2 else 2))
 
 
+def _psis(surf, rect, t):
+    """Mente Suprema: Ψ lilases subindo devagar em volta."""
+    for i in range(4):
+        life = (t * 0.5 + _rnd(i, 13) * 60) % 60
+        x = round(rect.centerx + math.cos(i * 1.6 + t * 0.02) * (rect.width * 0.55))
+        y = round(rect.bottom - 10 - life * 0.9)
+        color = (236, 214, 255) if life < 30 else (150, 90, 210)
+        surf.fill(color, (x - 2, y - 2, 1, 2))
+        surf.fill(color, (x + 2, y - 2, 1, 2))
+        surf.fill(color, (x - 2, y, 5, 1))
+        surf.fill(color, (x, y - 3, 1, 6))
+
+
 def _florzinha(surf, rect, t):
     if t % 90 < 30:                                                        # um "uuu" de vez em quando
         x, y = rect.right + 2, rect.top + 6 - (t % 90) * 0.3
@@ -220,7 +235,7 @@ def _florzinha(surf, rect, t):
 
 BACK = {"albeguinio_hacker": _bits, "cauanzera_cristal": _cristais, "aryel_fogo": _brasas,
         "borba_ouro": _moedas, "atirador_cangaceiro": _poeira, "tanque_obsidiana": _obsidiana,
-        "tita_momo": _confete, "fantasma_lencol": _florzinha}
+        "tita_momo": _confete, "fantasma_lencol": _florzinha, "mariao_psi": _psis}
 FRONT = {"cauanzera_cristal": _cristais_front}
 
 

@@ -96,6 +96,10 @@ def _fighter_block(screen, ui, f, right, frame, wins=0):
         status, scolor = "100 METROS", theme.BONE
     elif f.virus_timer > 0:
         status, scolor = "VÍRUS", (110, 240, 130)
+    elif f.mute_timer > 0:
+        status, scolor = "SEM AÇÃO", (190, 120, 255)
+    elif f.mind_timer > 0:
+        status, scolor = "CONTROLE INVERTIDO", (190, 120, 255)
     elif f.invulnerable_timer > 0:
         status, scolor = "INVULNERÁVEL", theme.BRASS
     elif f.fury_timer > 0:

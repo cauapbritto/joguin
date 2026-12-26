@@ -106,6 +106,8 @@ SUPERS = {
     "cauanzera_corrompido": TennisSuper("fim", "SAQUE DO FIM", "No saque a bola some e reaparece já quicando "
                                         "na caixa.", "Só vale no saque: no rali é tênis normal.", "saque",
                                         (200, 50, 70), sound="teletransporte"),
+    "mariao": TennisSuper("hipnose", "HIPNOSE", "4 segundos: o adversário corre com o controle invertido.",
+                          "Pense ao contrário: mexa para o outro lado.", "tempo", (190, 120, 255), 4, sound="magia"),
 }
 DEFAULT = SUPERS["guerreiro"]
 
@@ -337,6 +339,11 @@ class Caos:
             pass
         if p.effect == "arrancada":
             f.sprint_timer = f.t_sup
+        elif p.effect == "hipnose":
+            foe = self.foe(f)
+            if foe is not None:
+                foe.mind_timer = max(foe.mind_timer, f.t_sup)
+                m.popup(foe.x, foe.y - 92, "HIPNOTIZADO!", p.color, life=50)
         elif p.effect == "gigante":
             f.giant_timer = f.t_sup
             m.camera.shake(4)

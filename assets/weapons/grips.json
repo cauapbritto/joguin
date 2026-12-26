@@ -479,6 +479,22 @@
   ],
   "detail": 2
  },
+ "Tridente Psi": {
+  "file": "tridente_psi.png",
+  "grip": [
+   17,
+   15
+  ],
+  "detail": 2
+ },
+ "Capacete Psi": {
+  "file": "capacete_psi.png",
+  "grip": [
+   5,
+   17
+  ],
+  "detail": 2
+ },
  "Lâmina Solar": {
   "file": "lamina_solar.png",
   "grip": [

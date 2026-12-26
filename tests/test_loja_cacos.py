@@ -109,7 +109,7 @@ class SkinFolhaTest(unittest.TestCase):
 
     def test_skins_de_loja_e_raras(self):
         raras = [s for s in SKINS.values() if s.rarity == "rara"]
-        self.assertEqual({s.hero for s in raras}, {"albeguinio", "cauanzera", "aryel", "borba"})
+        self.assertEqual({s.hero for s in raras}, {"albeguinio", "cauanzera", "aryel", "borba", "mariao"})
         self.assertTrue(all(s.price == 0 for s in raras))
         loja = [s for s in SKINS.values() if s.rarity == "loja"]
         self.assertEqual({s.hero for s in loja}, {"fantasma", "atirador", "tanque", "tita"})

@@ -86,10 +86,10 @@ def ate_o_quique(match, inputs=()):
 
 
 class TabelaTest(unittest.TestCase):
-    def test_um_super_para_cada_um_dos_22(self):
+    def test_um_super_para_cada_um_dos_23(self):
         self.assertEqual(set(S.SUPERS), {c.key for c in CHARACTERS})
-        self.assertEqual(len({p.name for p in S.SUPERS.values()}), 22)
-        self.assertEqual(len({p.effect for p in S.SUPERS.values()}), 22)
+        self.assertEqual(len({p.name for p in S.SUPERS.values()}), 23)
+        self.assertEqual(len({p.effect for p in S.SUPERS.values()}), 23)
         for p in S.SUPERS.values():
             self.assertIn(p.mode, ("golpe", "tempo", "auto", "saque"))
             self.assertTrue(p.desc and p.counter)

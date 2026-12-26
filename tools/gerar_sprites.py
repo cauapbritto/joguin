@@ -3711,6 +3711,125 @@ def iara(p):
     return c
 
 
+# ── Marião (personagem secreta: só sai com o cupom dela) ──
+
+MARIAO_SKIN = (214, 164, 128)
+MARIAO_HAIR, MARIAO_HAIR_END = (64, 40, 30), (140, 96, 60)   # castanho escuro com luzes caramelo nas pontas
+MARIAO_PSI = (255, 236, 140)
+
+
+def _mariao_hair_back(c, p):
+    """Cabelo comprido atrás do corpo (de frente e de lado; de costas ele vai por cima, em _mariao_hair_top)."""
+    hx, hy, hw, hh = p.head
+    top, end = MARIAO_HAIR, MARIAO_HAIR_END
+    if p.side:
+        back = 1 if p.wave < 0 or p.dash else 0
+        c.rect(hx - 1 - back, hy + 2, 4, 11, top)
+        c.rect(hx - 1 - back, hy + 13, 3, 2, end)
+        c.px(hx - back, hy + 15, shade(end, -20))
+    elif p.dir == "frente":
+        c.rect(hx - 1, hy + 3, 1, 9, top)                       # aparece por fora dos ombros
+        c.rect(hx + hw, hy + 3, 1, 9, top)
+        c.px(hx - 1, hy + 12, end)
+        c.px(hx + hw, hy + 12, end)
+
+
+def _mariao_hair_top(c, p):
+    hx, hy, hw, hh = p.head
+    top, end = MARIAO_HAIR, MARIAO_HAIR_END
+    hi, lo = shade(top, 34), shade(top, -26)
+    if p.dir == "costas":
+        c.rect(hx, hy, hw, hh - 2, top)
+        c.rect(hx + 1, hy + 1, hw - 3, 1, hi)
+        c.rect(hx + hw // 2, hy, 1, hh - 2, lo)                 # risca do meio
+        c.rect(hx, hy + hh - 4, hw, 8, top)                      # comprido nas costas, luzes nas pontas
+        c.rect(hx + hw // 2, hy + hh - 2, 1, 6, lo)
+        c.rect(hx + 1, hy + hh + 4, hw - 2, 2, end)
+        c.rect(hx + 2, hy + hh + 6, hw - 4, 1, shade(end, -24))
+        c.px(hx + 2 + p.wave, hy + hh + 6, end)
+        return
+    c.rect(hx, hy - 1, hw, 3, top)
+    c.rect(hx + 1, hy - 1, hw - 2, 1, hi)
+    if p.dir == "frente":
+        c.px(hx + hw // 2, hy - 1, lo)                           # risca do meio
+        c.px(hx + hw // 2, hy, lo)
+        c.rect(hx + 1, hy + 2, 2, 1, top)
+        c.rect(hx + hw - 3, hy + 2, 2, 1, top)
+        for sx in (hx - 1, hx + hw - 1):                        # mechas da frente até os ombros
+            c.rect(sx, hy + 1, 2, 8, top)
+            c.rect(sx, hy + 9, 2, 2, end)
+            c.px(sx + (1 if sx < hx else 0), hy + 10, shade(end, 26))
+        c.px(hx - 1, hy + 3, hi)
+    else:
+        c.rect(hx, hy, 5, hh - 1, top)
+        c.rect(hx + 5, hy + 2, 2, 1, top)
+        c.px(hx + 2, hy + 4, lo)
+        c.rect(hx + 1, hy + 9, 3, 1, shade(top, 10))
+
+
+def _mariao_face(c, p):
+    hx, hy, hw, hh = p.head
+    lips, lash = (198, 92, 110), shade(MARIAO_HAIR, -10)
+    eyes(c, p)
+    if p.dir == "frente":
+        c.px(hx + 1, hy + 4, lash)                                # cílios
+        c.px(hx + hw - 2, hy + 4, lash)
+        if p.hurt:
+            mouth(c, p, MARIAO_SKIN)
+        else:
+            c.rect(hx + 4, hy + 8, 2, 1, lips)
+        c.px(hx - 1, hy + 7, GOLD_EARRING)                       # brincos dourados
+        c.px(hx + hw, hy + 7, GOLD_EARRING)
+    else:
+        c.px(hx + hw - 2, hy + 4, lash)
+        c.px(hx + hw - 2, hy + 8, lips)
+        c.px(hx + 3, hy + 8, GOLD_EARRING)
+    blush(c, p, (226, 136, 130))
+
+
+GOLD_EARRING = (232, 196, 96)
+
+
+def mariao(p):
+    """Marião: a psicóloga da turma — cabelo longo castanho com luzes, sobretudo claro sobre a blusa
+    lilás com o broche Ψ, caneta no bolso, calça escura e prancheta na mão livre."""
+    c = Canvas()
+    skin = MARIAO_SKIN
+    coat, coat_d = uni(p, (236, 234, 240)), uni(p, (200, 198, 212), "dark")
+    blouse, pants, shoes = (118, 86, 160), (58, 56, 76), (60, 40, 40)
+    x, y, w, h = p.torso
+    _mariao_hair_back(c, p)
+    legs(c, p, pants, shoes)
+    far_arm(c, p, coat, skin)
+    torso(c, p, coat)
+    if p.dir == "frente":
+        c.rect(x + 3, y, w - 6, h, blouse)                       # blusa lilás por dentro do sobretudo aberto
+        c.px(x + 3, y, shade(blouse, 30))
+        c.px(x + 4, y + 2, MARIAO_PSI)                          # broche Ψ
+        c.rect(x - 1, y + h, 3, 4, coat)                         # barra do sobretudo longo
+        c.rect(x + w - 2, y + h, 3, 4, coat_d)
+        c.rect(x - 1, y + h + 3, 3, 1, shade(coat, -22))
+        c.px(x + 1, y + 4, shade(coat, -30))                     # bolso com a caneta
+        c.px(x + 1, y + 3, (60, 110, 200))
+    elif p.side:
+        c.rect(x - 1, y + h, w + 1, 4, coat)
+        c.rect(x - 1, y + h + 3, w + 1, 1, shade(coat, -22))
+        c.rect(x + w - 1, y, 1, h, blouse)
+    else:
+        c.rect(x - 1, y + h, w + 2, 4, coat_d)
+        c.rect(x + w // 2, y + 3, 1, h + 1, shade(coat, -26))   # abertura atrás
+    arms(c, p, coat, skin, cuff=uni(p, (214, 212, 222), "dark"))
+    if p.dir == "frente" and p.kind in ("parado", "andar", "espera", "dano") and not p.raise_a:
+        c.rect(x - 4, y + 4, 4, 5, (164, 116, 70))               # prancheta na mão livre
+        c.rect(x - 3, y + 5, 2, 3, (248, 248, 242))
+        c.px(x - 3, y + 4, (190, 190, 200))
+    head(c, p, skin)
+    _mariao_hair_top(c, p)
+    if p.dir != "costas":
+        _mariao_face(c, p)
+    return c
+
+
 # ── catálogo ──────────────────────────────────
 # nome → (desenho, largo, cores que acendem de vermelho na alma corrompida)
 CHARACTERS = {
@@ -3766,9 +3885,11 @@ CHARACTERS = {
     "popup_iara": (popup_iara, False, []),
     "projetor": (projetor, False, []),
     "arquivo_aco": (arquivo_aco, False, []),
+    # personagem secreta (cupom)
+    "mariao": (mariao, False, [EYE, WHITE]),
 }
 HEROES = ("guerreiro", "atirador", "tanque", "ninja", "velocista", "aryel", "fantasma", "tita", "pirata", "geada",
-          "faisca", "trovao", "ginga", "matador", "cauanzera", "albeguinio", "borba", "paredao")
+          "faisca", "trovao", "ginga", "matador", "cauanzera", "albeguinio", "borba", "paredao", "mariao")
 KIT_DIR = OUT / "uniformes"
 VARIANTS = ("borba_exo", "albeguinio_adm", "cauanzera_ti")   # não são personagens, mas também ganham uniforme (futebol)
 

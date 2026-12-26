@@ -19,7 +19,7 @@ FUSION_COST = 150
 
 # família de cada arma (a das comuns e a das raras); o que não está aqui conta como "corte"
 FAMILIES = {
-    "corte": ("Espada", "Faca", "Katana", "Garras", "Espadão", "Sabre", "Machado do Lenhador"),
+    "corte": ("Espada", "Faca", "Katana", "Garras", "Espadão", "Sabre", "Machado do Lenhador", "Tridente Psi"),
     "impacto": ("Maça", "Capacete", "Martelo", "Notebook", "Punho Mecânico", "Corrente", "Cabo de Rede", "Cajado",
                 "Teclado Mecânico", "Manopla do Exo", "Punho Corrompido", "Carimbo"),
     "flecha": ("Arco", "Besta", "Arco de Espinhos", "Shuriken", "Estrela", "Disquete", "Bumerangue", "Rifle",
@@ -28,7 +28,7 @@ FAMILIES = {
     "gelo": ("Cristal", "Estalactites", "Bola de Neve", "Espelho de Cristal"),
     "fogo": ("Lança-chamas",),
     "raio": ("Cajado do Raio", "Cajado do Raio Supremo", "Pendrive", "Taser de Rede", "Escudo de Choque"),
-    "alma": ("Orbe", "Foice", "Foice Espectral", "Lanterna das Almas", "Crânio Uivante"),
+    "alma": ("Orbe", "Foice", "Foice Espectral", "Lanterna das Almas", "Crânio Uivante", "Capacete Psi"),
 }
 FAMILY_OF = {name: family for family, names in FAMILIES.items() for name in names}
 FAMILY_NAMES = {"corte": "CORTE", "impacto": "IMPACTO", "flecha": "FLECHA", "explosao": "EXPLOSÃO",
