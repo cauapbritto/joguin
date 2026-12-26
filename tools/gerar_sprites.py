@@ -3711,7 +3711,7 @@ def iara(p):
     return c
 
 
-# ── Marião (personagem secreta: só sai com o cupom dela) ──
+# ── Marião (psicóloga da turma; a skin rara sai com o cupom dela) ──
 
 MARIAO_SKIN = (214, 164, 128)
 MARIAO_HAIR, MARIAO_HAIR_END = (64, 40, 30), (140, 96, 60)   # castanho escuro com luzes caramelo nas pontas
