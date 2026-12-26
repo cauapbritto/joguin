@@ -13,6 +13,7 @@ from . import energia, forged, gadgets, rare_fx, skins, tiros_novos
 from .market import BURN_TICK, FORGE_DAMAGE, FORGE_MAG, enchant_hit
 from . import weapon_art
 from . import reacoes
+from . import psi  # noqa: F401  (Marião: registra a onda do Capacete Psi e a Sessão)
 from .net.remote import hub
 
 ACCELERATION = 0.3          # quanto da velocidade-alvo é alcançada por quadro
@@ -295,6 +296,8 @@ class Fighter(Entity):
         self.fear_from = (x, y)
         self.frozen_timer = 0           # congelado (Estalactites): travado no gelo
         self.slow_timer = 0             # lento (Nevasca da Geada)
+        self.mind_timer = 0             # controle invertido (onda do Capacete Psi da Marião)
+        self.mute_timer = 0             # sem conseguir atacar nem usar nada (Capacete Psi carregado)
         self.pull_timer = 0             # sendo puxado (Gancho do Pirata)
         self.pull_to = (x, y)
         self.block_timer = 0            # carrinho de bloqueio (futebol)
@@ -664,6 +667,23 @@ class Fighter(Entity):
         self.slow_timer = max(self.slow_timer, frames)
         return True
 
+    def confuse(self, frames):
+        """Controle invertido (Capacete Psi). Chefão, invulnerável e zagueirão escapam."""
+        if self.invulnerable or self.unstoppable or self.zaga_timer > 0 or self.hp <= 0:
+            return False
+        self.mind_timer = max(self.mind_timer, frames)
+        return True
+
+    def mute(self, frames):
+        """Sem atacar nem usar nada por ``frames`` (anda, mas não bate). Chefão fica a metade."""
+        if self.invulnerable or self.hp <= 0:
+            return False
+        if self.unstoppable:
+            frames //= 2
+        self.mute_timer = max(self.mute_timer, frames)
+        self.bow_draw = 0
+        return True
+
     def pull(self, x, y, frames=10):
         """É puxado até (x, y) em alguns quadros (gancho)."""
         if self.invulnerable or self.unstoppable or self.exo_timer > 0:
@@ -775,7 +795,7 @@ class Fighter(Entity):
     @property
     def busy(self):
         """Não pode atacar nem usar nada (tonto, hackeado ou digitando)."""
-        return self.stunned or self.type_timer > 0 or self.fear_timer > 0
+        return self.stunned or self.type_timer > 0 or self.fear_timer > 0 or self.mute_timer > 0
 
     def reset_round(self, x, y, facing):
         """Volta ao estado inicial para um novo round (mantém as estatísticas da partida)."""
@@ -788,6 +808,7 @@ class Fighter(Entity):
         for name in ("attack_cd", "ability_cd", "dash_timer", "dash_cd", "charge_timer", "speed_timer",
                      "invulnerable_timer", "stun_timer", "fury_timer", "hit_flash", "melee_flash",
                      "shoot_flash", "teleport_flash", "slow_timer", "pull_timer", "windup", "aim_timer",
+                     "mind_timer", "mute_timer",
                      "down_age", "bow_draw", "haste_timer", "idle_shot", "hack_timer", "type_timer",
                      "virus_timer", "rush_timer", "thrown_timer", "root_timer", "fear_timer", "frozen_timer",
                      "perfect_flash", "burn_timer", "combo_timer", "combo_count", "guard_frames",
@@ -1152,7 +1173,7 @@ class Fighter(Entity):
                      "super_cd", "kick_cd", "stun_timer", "fury_timer", "giant_timer", "sprint_timer",
                      "magic_timer", "nose_timer", "zaga_timer", "moto_timer", "cut_timer", "hack_timer",
                      "type_timer", "rush_timer", "thrown_timer", "root_timer", "botox_timer", "fear_timer", "frozen_timer",
-                     "slow_timer", "windup", "aim_timer", "haste_timer", "dry_click",
+                     "slow_timer", "windup", "aim_timer", "haste_timer", "dry_click", "mind_timer", "mute_timer",
                      "hit_flash", "melee_flash", "shoot_flash", "teleport_flash", "perfect_flash",
                      "celebrate", "release_t", "swat_t", "bash_timer"):
             value = getattr(self, name)
@@ -1232,6 +1253,8 @@ class Fighter(Entity):
                 fx, fy = self.x - self.fear_from[0], self.y - self.fear_from[1]
                 fd = math.hypot(fx, fy) or 1.0
                 ix, iy = fx / fd, fy / fd                # com medo: foge
+            if self.mind_timer > 0:
+                ix, iy = -ix, -iy                        # Capacete Psi: o controle fica invertido
             if self.rush_timer > 0 and math.hypot(ix, iy) < 0.3 and not self.stunned:
                 ix, iy = self.facing                     # 100 metros: não para de correr
             was_fast = math.hypot(self.vx, self.vy) > self.speed * 0.8
@@ -1586,6 +1609,17 @@ class Fighter(Entity):
                 px = sx + math.cos(a) * 14
                 py = rect.top - 4 + math.sin(a) * 4
                 pygame.draw.rect(surf, (250, 226, 120), (round(px) - 2, round(py) - 2, 4, 4))
+
+        if self.mind_timer > 0 or self.mute_timer > 0:
+            # Capacete Psi: o Ψ lilás girando em cima da cabeça
+            for k in range(2 if self.mute_timer > 0 else 1):
+                a = ticks * 0.12 + k * math.pi
+                px, py = round(sx + math.cos(a) * 12), round(rect.top - 8 + math.sin(a) * 3)
+                color = (236, 214, 255) if k else (190, 120, 255)
+                surf.fill(color, (px - 3, py - 3, 1, 3))
+                surf.fill(color, (px + 3, py - 3, 1, 3))
+                surf.fill(color, (px - 3, py, 7, 1))
+                surf.fill(color, (px, py - 4, 1, 9))
 
         if self.slow_timer > 0:
             # gelo: azulado e com cristais caindo

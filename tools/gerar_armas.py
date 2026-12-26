@@ -393,6 +393,50 @@ def cajado():
     return s.finish(), (7, 6)
 
 
+# ── Marião ───────────────────────────────────
+PSI_C, PSI_CL, PSI_CD = (190, 120, 255), (236, 214, 255), (110, 64, 180)
+
+
+def tridente_psi():
+    """Tridente Psi da Marião: cabo lilás comprido e a ponta em Ψ de metal com brilho roxo."""
+    s = Sprite(34, 13)
+    s.rect(0, 6, 25, 2, PSI_CD)                  # cabo comprido
+    s.rect(0, 6, 25, 1, PSI_C)
+    s.rect(6, 5, 2, 4, GOLD)                     # anel da pegada
+    s.px(6, 5, (255, 236, 150))
+    s.rect(24, 5, 2, 4, STEEL_M)                 # base da ponta
+    s.rect(25, 2, 1, 9, STEEL_M)                 # travessa do Ψ
+    s.rect(26, 1, 6, 2, STEEL)                   # dente de cima
+    s.rect(26, 6, 8, 2, STEEL)                   # dente do meio (mais comprido)
+    s.rect(26, 10, 6, 2, STEEL)                  # dente de baixo
+    s.rect(26, 2, 6, 1, STEEL_D)
+    s.rect(26, 7, 8, 1, STEEL_D)
+    s.rect(26, 11, 6, 1, STEEL_D)
+    s.px(32, 1, STEEL_M)                         # pontas viradas para fora
+    s.px(32, 11, STEEL_M)
+    s.px(33, 6, (255, 255, 255))
+    s.px(27, 6, PSI_CL)                          # brilho psíquico no metal
+    s.px(28, 1, PSI_CL)
+    return s.finish(), (7, 6)
+
+
+def capacete_psi():
+    """Capacete Psi da Marião: a tiara de metal com a joia Ψ, segurada na mão (as ondas saem da joia)."""
+    s = Sprite(14, 11)
+    metal, metal_d = (214, 218, 236), (140, 144, 170)
+    s.rect(1, 3, 12, 2, metal)                   # arco da tiara
+    s.rect(0, 5, 2, 5, metal)
+    s.rect(12, 5, 2, 5, metal)
+    s.rect(1, 4, 12, 1, metal_d)
+    s.rect(0, 9, 2, 1, metal_d)
+    s.rect(12, 9, 2, 1, metal_d)
+    s.rect(5, 0, 4, 4, PSI_C)                    # joia Ψ
+    s.rect(5, 0, 4, 1, PSI_CL)
+    s.px(6, 1, (255, 255, 255))
+    s.rect(5, 3, 4, 1, PSI_CD)
+    return s.finish(), (1, 7)
+
+
 # ── armas raras (baú da campanha) ─────────────
 FIRE, FIRE_L = (234, 104, 44), (252, 200, 72)
 BOLT, BOLT_L = (246, 214, 70), (255, 250, 210)
@@ -1226,6 +1270,8 @@ WEAPONS = {
     "Boleto": boleto, "Carimbo": carimbo,
     # Mansão do Carimbo (capítulo 4): o Cauanzera Corrompido
     "Pacote de Dados": pacote_dados,
+    # Marião
+    "Tridente Psi": tridente_psi, "Capacete Psi": capacete_psi,
     # forjadas do ferreiro
     "Lâmina Solar": lamina_solar, "Martelo do Trovão Eterno": martelo_trovao,
     "Arco das Mil Almas": arco_mil_almas, "Canhão do Vazio": canhao_vazio,

@@ -27,6 +27,7 @@ COUPONS = {
     "eacee0ca8307cba3": (1000, "cauanzera_cristal"),
     "dc315796ec08150b": (1000, "aryel_fogo"),
     "0dbd4e942cde0cde": (1000, "borba_ouro"),
+    "413f33904e88f7ba": (1000, "mariao_psi"),
 }
 
 

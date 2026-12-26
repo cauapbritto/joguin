@@ -578,6 +578,23 @@ class Exo(BasketPower):
         return match.holder is user and any(user.distance_to(f) < 140 for f in match.foes_of(user))
 
 
+class SessaoEmGrupo(BasketPower):
+    """Marião: a Sessão no basquete. Ela e o time correm mais rápido por 3s."""
+    name = "SESSÃO EM GRUPO"
+    description = "Ela e o time correm muito mais rápido por 3s."
+    sound = "magia"
+
+    def activate(self, user, match):
+        for f in [user] + match.mates_of(user):
+            f.sprint_timer = max(f.sprint_timer, 3 * config.FPS)
+            match.burst(f.x, f.y - 20, (236, 214, 255), 8, speed=2.5)
+        match.popup(user.x, user.y - 84, "SESSÃO!", (190, 120, 255))
+        return True
+
+    def worth_using(self, user, match):
+        return match.holder is user or any(match.holder is m for m in match.mates_of(user))
+
+
 BASKET_POWERS = {
     "guerreiro": MarcacaoColada,
     "paredao": TocoVoador,
@@ -600,6 +617,7 @@ BASKET_POWERS = {
     "borba": Exo,
     "borba_corrompido": Exo,
     "albeguinio_corrompido": Hack,    "cauanzera_corrompido": EnterradaVoadora,
+    "mariao": SessaoEmGrupo,
 }
 
 

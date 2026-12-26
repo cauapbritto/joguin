@@ -604,10 +604,46 @@ def tv_duelo_coliseu(screen, ui, rect, t):
         tv_batalha(screen, ui, rect, t)
 
 
+def tv_mariao(screen, ui, rect, t):
+    """MARIÃO: a psicóloga entra na arena, a onda do Capacete Psi deixa o alvo confuso e a Sessão
+    acende em volta da turma. No fim do ciclo aparece a Mente Suprema (a skin do cupom)."""
+    _cover(screen, ui, "duelos", rect)
+    k = t % 240
+    psi_c, psi_l = (190, 120, 255), (236, 214, 255)
+    if k < 160:
+        x, y = rect.x + 140, rect.y + 200
+        actor(screen, ui, "mariao", x, y, "direita", "ataque" if 40 <= k < 52 else "parado", (k // 4) % 3, k=2)
+        foe_x = rect.x + 420 - (6 * math.sin(k * 0.3) if k > 60 else 0)
+        actor(screen, ui, "guerreiro", round(foe_x), y, "esquerda", "dano" if 56 <= k < 70 else "parado", 0, k=2)
+        if 44 <= k < 66:                                       # a onda indo
+            wx = x + 30 + (k - 44) * 12
+            for j, color in enumerate((psi_c, psi_l)):
+                arc = pygame.Rect(0, 0, 40 - j * 12, 52 - j * 14)
+                arc.center = (wx - j * 6, y - 50)
+                pygame.draw.arc(screen, color, arc, -1.1, 1.1, 3)
+        if k >= 66:
+            ui.text(screen, "CONTROLE INVERTIDO!", theme.S, psi_l, (rect.x + 420, rect.y + 70))
+        if k >= 110:                                           # a Sessão
+            ring = pygame.Rect(0, 0, 220, 60)
+            ring.center = (x, y)
+            pygame.draw.ellipse(screen, psi_c, ring, 2)
+            ui.text(screen, "SESSÃO!", theme.M, psi_c, (x, rect.y + 40))
+    else:
+        skin = ui.assets.skin_sprites("mariao_psi")
+        img = skin.pose("frente", "parado", (k // 8) % 2) if skin is not None else None
+        if img is not None:
+            img = pygame.transform.scale(img, (img.get_width() * 2, img.get_height() * 2))
+            screen.blit(img, img.get_rect(midbottom=(rect.centerx, rect.y + 210)))
+        ui.text(screen, "MARIÃO MENTE SUPREMA", theme.S, psi_l, (rect.centerx, rect.y + 40))
+        ui.text(screen, "SKIN RARA DO CUPOM", theme.XS, theme.BONE, (rect.centerx, rect.y + 228))
+
+
 FOOTAGE = {"vibra": tv_vibra, "porta": tv_porta, "fase": tv_fase, "batalha": tv_batalha, "mansao": tv_mansao,
            "tenis": tv_tenis, "tenis_quadras": tv_tenis_quadras, "tenis_super": tv_tenis_super,
            "tenis_entrada": tv_tenis_entrada, "tenis_cerimonia": tv_tenis_cerimonia,
-           "duelo_coliseu": tv_duelo_coliseu, "futebol_estadio": tv_futebol_estadio}
+           "duelo_coliseu": tv_duelo_coliseu, "futebol_estadio": tv_futebol_estadio,
+           "mariao": tv_mariao}
+TV_TOPIC["mariao"] = "duelos"
 TV_TOPIC["tenis"] = "tenis"
 TV_TOPIC["tenis_quadras"] = "tenis"
 TV_TOPIC["tenis_super"] = "tenis"

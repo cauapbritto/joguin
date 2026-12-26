@@ -759,6 +759,26 @@ class ExoBola(SoccerPower):
         return coming and abs(ball.x - match.goal_x(user.team)) < 700 and user.distance_to(ball) < 300
 
 
+class SessaoEmGrupo(SoccerPower):
+    """Marião: a Sessão no futebol. Ela e o time inteiro recuperam o fôlego e arrancam por 3s."""
+    name = "SESSÃO EM GRUPO"
+    description = "Ela e o time recuperam o fôlego e correm mais rápido por 3s."
+    cooldown = 14 * config.FPS
+    sound = "magia"
+
+    def activate(self, user, match):
+        for f in [user] + match.mates_of(user):
+            f.stamina = 1.0
+            f.exhausted = False
+            f.sprint_timer = max(f.sprint_timer, 3 * config.FPS)
+            match.burst(f.x, f.y - 20, (236, 214, 255), 8, speed=2.5)
+        match.popup(user.x, user.y - 84, "SESSÃO!", (190, 120, 255))
+        return True
+
+    def worth_using(self, user, match):
+        return user.stamina < 0.4 or match.touching(user, 10)
+
+
 SOCCER_POWERS = {
     "guerreiro": Zagueirao,
     "atirador": ChuteCerteiro,
@@ -781,6 +801,7 @@ SOCCER_POWERS = {
     "borba": ExoBola,
     "borba_corrompido": ExoBola,
     "albeguinio_corrompido": Hackear,    "cauanzera_corrompido": Enterrada,
+    "mariao": SessaoEmGrupo,
 }
 
 
