@@ -447,8 +447,6 @@ def mariao_psi(p):
     elif p.side:
         c.rect(hx + hw - 3, hy - 1, 2, 2, PSI)
         c.px(hx + hw - 3, hy - 1, PSI_L)
-    if p.temple:                                                             # a mão na têmpora fica por cima de tudo
-        gs.temple_arm(c, p, gs.uni(p, (92, 56, 150)), gs.MARIAO_SKIN, cuff=gs.uni(p, (232, 196, 96), "dark"))
     return c
 
 
@@ -473,13 +471,10 @@ def build(skin):
     gs.CHARACTERS[name] = (draw, wide, list(base_glow) + list(glow))
     gs.HD.add(name)
     gs.VARIANTS = gs.VARIANTS + (name,)          # as poses do esporte também
-    if hero in gs.EXTRA_POSES:                   # e as poses só do herói (mesma folha que a dele)
-        gs.EXTRA_POSES[name] = gs.EXTRA_POSES[hero]
     try:
         return gs.build_sheet(name)
     finally:
         del gs.CHARACTERS[name]
-        gs.EXTRA_POSES.pop(name, None)
 
 
 def main():

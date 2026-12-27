@@ -1,6 +1,8 @@
 """Marião, a psicóloga da turma: Capacete Psi (ondas que deixam lento, invertem o controle e travam),
 Tridente Psi, a Sessão (suporte), os SUPERs dos esportes, o desconto na loja e a skin do cupom."""
 import unittest
+
+import pygame
 from types import SimpleNamespace
 
 from apoio import FakeInput, game
@@ -92,13 +94,27 @@ class CapaceteNaCabecaTest(unittest.TestCase):
         self.assertEqual(ela.weapon.name, "Tridente Psi")
         self.assertFalse(psi.wears_helmet(ela))
 
-    def test_outro_heroi_com_o_capacete_segura_na_mao(self):
-        _, guerreiro, _ = duelo("guerreiro", "mariao")
+    def test_todo_heroi_veste_o_capacete_na_cor_dele(self):
+        match, guerreiro, _ = duelo("guerreiro", "mariao")
         guerreiro.loadout = (MARIAO.weapons[0],)
         guerreiro.bag = None
         guerreiro.weapon_index = 0
         self.assertEqual(guerreiro.weapon.name, "Capacete Psi")
-        self.assertFalse(psi.wears_helmet(guerreiro))
+        self.assertTrue(psi.wears_helmet(guerreiro))
+        self.assertEqual(psi.helmet_color(guerreiro), guerreiro.stats.color)
+        lilas = pygame.image.tobytes(psi.helmet_image("frente"), "RGBA")
+        dele = pygame.image.tobytes(psi.helmet_image("frente", guerreiro.stats.color), "RGBA")
+        self.assertNotEqual(lilas, dele)
+        guerreiro.bow_draw = BOW_FULL // 2
+        self.assertEqual(guerreiro._pose(), ("psi", 0))
+        match.draw(match.game.screen, match.game.ui)
+
+    def test_todos_os_herois_tem_a_mao_na_tempora(self):
+        assets = game().assets
+        for c in CHARACTERS:
+            sprites = assets.sprites[c.sprite]
+            self.assertTrue(sprites.has_pose("psi"), c.key)
+            self.assertIsNotNone(sprites.head("direita", "psi_andar", 3), c.key)
 
 
 class CapacetePsiTest(unittest.TestCase):

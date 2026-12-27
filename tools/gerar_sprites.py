@@ -504,8 +504,10 @@ def torso(c, p, main, belt=None, buckle=None):
 def arms(c, p, sleeve, hand, thick=2, cuff=None):
     """De frente e de costas: um braço de cada lado do tronco (o da direita da imagem segura a arma).
     De lado: só o braço da frente (o de trás é far_arm, desenhado antes do tronco)."""
+    if p.temple:                                 # mão na têmpora: o braço vem depois da cabeça (build_sheet)
+        c.temple_args = (sleeve, hand, thick, cuff)
     if p.side:
-        if not p.temple:                         # mão na têmpora: o braço vem depois da cabeça
+        if not p.temple:
             near_arm(c, p, sleeve, hand, thick, cuff)
         return
     x, y, w, h = p.torso
@@ -595,6 +597,7 @@ def temple_arm(c, p, sleeve, hand, thick=2, cuff=None):
     c.px(tx, ty - 1, hand)                       # dedos esticados
     c.px(tx + 1, ty + 1, shade(hand, -30))
     c.hand = (tx + 1, ty)
+    c.temple_done = True
 
 
 def near_arm(c, p, sleeve, hand, thick=2, cuff=None):
@@ -3861,15 +3864,21 @@ def mariao(p):
     _mariao_hair_top(c, p)
     if p.dir != "costas":
         _mariao_face(c, p)
-    if p.temple:
-        temple_arm(c, p, coat, skin, cuff=uni(p, (214, 212, 222), "dark"))
     return c
 
 
-# poses só de alguns personagens (vêm depois das outras na folha)
-EXTRA_POSES = {
-    "mariao": (("psi", 2), ("psi_andar", 8)),     # mão na têmpora com o Capacete Psi na cabeça
-}
+# mão na têmpora com o Capacete Psi vestido (só dos heróis; vêm depois das outras na folha)
+PSI_POSES = (("psi", 2), ("psi_andar", 8))
+
+
+def draw_pose(draw_char, pose):
+    """Desenha o quadro; na pose da têmpora, o braço da arma vai por cima da cabeça no fim."""
+    c = draw_char(pose)
+    args = getattr(c, "temple_args", None)
+    if pose.temple and args and not getattr(c, "temple_done", False):
+        sleeve, hand, thick, cuff = args
+        temple_arm(c, pose, sleeve, hand, thick, cuff)
+    return c
 
 
 # ── catálogo ──────────────────────────────────
@@ -3964,16 +3973,17 @@ def build_sheet(name, kit=None):
     detail = 2 if name in HD else 1
     probe = draw_char(Pose("frente", "parado", 0, wide, kit))
     w, h = probe.w, probe.h
-    poses = SHEET_POSES + (SPORT_POSES if name in HEROES or name in VARIANTS else ()) + EXTRA_POSES.get(name, ())
+    hero = name in HEROES or name in VARIANTS
+    poses = SHEET_POSES + (SPORT_POSES + PSI_POSES if hero else ())
     columns = [(kind, i) for kind, n in poses for i in range(n)]
     drawn = {}
     for direction in SHEET_DIRECTIONS:
         if direction == "esquerda":
             continue
         for col, (kind, i) in enumerate(columns):
-            canvas = draw_char(Pose(direction, kind, i, wide, kit))
+            canvas = draw_pose(draw_char, Pose(direction, kind, i, wide, kit))
             if detail > 1:
-                guide = draw_char(Pose(direction, kind, i, wide)) if kit else None
+                guide = draw_pose(draw_char, Pose(direction, kind, i, wide)) if kit else None
                 img = hd_frame(canvas, glow, guide)
             else:
                 img = canvas.finish()
@@ -4001,7 +4011,7 @@ def build_sheet(name, kit=None):
         sheet.blit(pygame.transform.flip(cell, True, False), (col * cw, left * ch))
     info = {"cell": [cw, ch], "poses": [list(p) for p in poses], "hand": hands,
             "eyes": [list(g) for g in glow]}
-    if name in EXTRA_POSES:
+    if hero:
         info["head"] = heads                         # topo da cabeça (o capacete vai aí)
     if detail > 1:
         info["detail"] = detail

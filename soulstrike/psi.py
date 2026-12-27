@@ -34,8 +34,15 @@ HELMET_TOP = 10                      # o quadro do capacete começa 10 px (4 de 
 _helmet_art = {}
 
 
-def helmet_image(direction):
-    """O capacete vestido, visto da direção (a esquerda é a direita espelhada), ou None."""
+def helmet_image(direction, color=None):
+    """O capacete vestido, visto da direção (a esquerda é a direita espelhada), ou None.
+    Com ``color``, as partes lilases (faixa e joia) saem na cor do personagem."""
+    if color is not None:
+        key = (direction, tuple(color))
+        if key not in _helmet_art:
+            base = helmet_image(direction)
+            _helmet_art[key] = None if base is None else _tint(base, color)
+        return _helmet_art[key]
     if direction not in _helmet_art:
         side = "direita" if direction == "esquerda" else direction
         path = config.ASSETS_DIR / "weapons" / f"capacete_psi_cabeca_{side}.png"
@@ -51,18 +58,47 @@ def helmet_image(direction):
     return _helmet_art[direction]
 
 
+def _tint(img, color):
+    """O capacete todo na cor dada: a faixa e a joia na cor cheia, o metal num tom claro dela,
+    mantendo a luz e a sombra de cada pixel (contorno escuro e brilho branco ficam)."""
+    out = img.copy()
+    w, h = out.get_size()
+    light = tuple(round(c + (255 - c) * 0.45) for c in color[:3])
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = out.get_at((x, y))
+            avg = (r + g + b) / 3
+            if a == 0 or avg < 70 or min(r, g, b) >= 250:
+                continue
+            if b > g + 30 and b >= r:                       # lilás: faixa e joia
+                k, base = avg / 188, color
+            else:                                           # metal
+                k, base = avg / 222, light
+            out.set_at((x, y), (*(max(0, min(255, round(c * k))) for c in base[:3]), a))
+    return out
+
+
+def helmet_color(fighter):
+    """Na Marião o capacete é lilás; em quem pegar o dela, fica na cor do personagem."""
+    stats = getattr(fighter, "stats", None)
+    if stats is None or getattr(stats, "key", "") == "mariao":
+        return None
+    return stats.color
+
+
 def wears_helmet(fighter):
-    """A Marião (ou quem tiver a folha com a cabeça marcada) usa o capacete na cabeça,
-    não na mão: as ondas saem dele."""
+    """Quem tem a folha com a cabeça marcada (todos os heróis) veste o capacete na cabeça,
+    não na mão: as ondas saem dele. Arte antiga, sem a cabeça marcada, segura na mão."""
     w = fighter.weapon
+    sprites = getattr(fighter, "sprites", None)
     return (w is not None and w.name == HELMET and getattr(fighter, "armed", True)
-            and getattr(fighter.sprites, "heads", None) is not None)
+            and getattr(sprites, "heads", None) is not None)
 
 
 def draw_helmet(surf, fighter, base, direction, kind, index, scale, ticks):
     """Desenha o capacete na cabeça e, carregando, os anéis da mente saindo dele."""
     spot = fighter.sprites.head(direction, kind, index)
-    img = helmet_image(direction)
+    img = helmet_image(direction, helmet_color(fighter))
     if spot is None or img is None:
         return
     cx, top = base[0] + spot[0] * scale, base[1] + spot[1] * scale
@@ -74,11 +110,14 @@ def draw_helmet(surf, fighter, base, direction, kind, index, scale, ticks):
         from .fighter import BOW_FULL
         t = min(1.0, charge / BOW_FULL)
         gem = (round(cx), round(top - 2 * scale))
+        tint = helmet_color(fighter)
+        main, dark, bright = (PSI, PSI_D, PSI_L) if tint is None else (
+            tint, tuple(c // 2 for c in tint[:3]), tuple(round(c + (255 - c) * 0.6) for c in tint[:3]))
         for k in range(1 + round(2 * t)):
             r = 4 + ((ticks * (1 + t) + k * 7) % 18)
-            color = PSI_L if t >= FULL and (ticks // 3) % 2 else (PSI if k % 2 == 0 else PSI_D)
+            color = bright if t >= FULL and (ticks // 3) % 2 else (main if k % 2 == 0 else dark)
             pygame.draw.circle(surf, color, gem, round(r * scale), 1)
-        pygame.draw.circle(surf, PSI_L, gem, 2 + round(2 * t))
+        pygame.draw.circle(surf, bright, gem, 2 + round(2 * t))
 
 
 def head_lift(fighter):
