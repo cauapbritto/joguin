@@ -280,6 +280,31 @@ class TelaAzul(Ultra):
         return owner is not None and owner.team != user.team
 
 
+class Hipnose(Ultra):
+    """Marião: o Capacete Psi no máximo. Quem está com a bola solta ela e todos os adversários jogam
+    5 s com o controle invertido."""
+    instant = True
+    name = "HIPNOSE"
+    description = "O adversário solta a bola e joga 5 s com o controle invertido."
+    targets = True
+    color = (190, 120, 255)
+
+    def activate(self, user, match):
+        for foe in match.foes_of(user):
+            if not lands(match, user, foe):
+                continue
+            foe.invert_timer = max(foe.invert_timer, 5 * FPS)
+            if match.holder is foe:
+                match.release_ball(foe, 40)
+                match.ball.vz = 2.0
+            match.popup(foe.x, foe.y - 90, "HIPNOSE", (236, 214, 255))
+        match.burst(user.x, user.y - 30, self.color, 24, speed=5)
+
+    def worth(self, user, match):
+        owner = match.holder
+        return owner is not None and owner.team != user.team
+
+
 class ChuvaDeTres(Ultra):
     name = "CHUVA DE TRÊS"
     description = "Faixa verde inteira por 6 s, e cesta de 3 vale 4."
@@ -462,6 +487,7 @@ ULTRAS = {
     "borba": ExoMaximo,
     "borba_corrompido": ExoMaximo,
     "albeguinio_corrompido": TelaAzul,    "cauanzera_corrompido": EnterradaDoMeio,
+    "mariao": Hipnose,
 }
 
 

@@ -273,12 +273,15 @@ class Pose:
         clap = 0                   # palmas: 1 = mãos abertas na frente do peito, 2 = mãos batendo
         raise_a = raise_b = 0      # de frente/costas: braço levantado (1 = para cima)
         near_up = far_up = 0       # de lado: 1 = mão acima da cabeça, 2 = para cima e à frente, -1 = atrás da cabeça
-        if kind == "andar":
+        temple = kind in ("psi", "psi_andar")   # mão na têmpora (Capacete Psi da Marião)
+        if kind in ("andar", "psi_andar"):
             bob, stride = WALK_BOB[frame], WALK_STRIDE[frame]
             lift_b, lift_a = WALK_LIFT[frame], WALK_LIFT[(frame + 4) % 8]
             wave, floaty = WALK_WAVE[frame], WALK_FLOAT[frame]
         elif kind == "parado":
             bob, floaty = frame, (-1, 0)[frame]
+        elif kind == "psi":                      # parada, concentrada: (0) carregando, (1) soltando a onda
+            bob, lean = 0, (0, 1)[frame]
         elif kind == "ataque":
             lean, reach, bob = ATTACK[frame]
             stride, wave = (-1, 1, 1)[frame], (-1, 1, 1)[frame]
@@ -364,6 +367,7 @@ class Pose:
         self.lift_a, self.lift_b = lift_a, lift_b          # a: perna da esquerda da imagem / de trás
         self.wave, self.float, self.hurt, self.dash = wave, floaty, hurt, dash
         self.kick_dx, self.sole, self.hug, self.clap = kick_dx, sole, hug, clap
+        self.temple = temple
         self.kneel = kind == "joelhos"                      # de joelhos: canelas no chão, pés para trás
         # de frente/costas cada braço desce um pouco quando vai à frente
         self.arm_a = 1 if lift_b else 0
@@ -500,8 +504,11 @@ def torso(c, p, main, belt=None, buckle=None):
 def arms(c, p, sleeve, hand, thick=2, cuff=None):
     """De frente e de costas: um braço de cada lado do tronco (o da direita da imagem segura a arma).
     De lado: só o braço da frente (o de trás é far_arm, desenhado antes do tronco)."""
+    if p.temple:                                 # mão na têmpora: o braço vem depois da cabeça (build_sheet)
+        c.temple_args = (sleeve, hand, thick, cuff)
     if p.side:
-        near_arm(c, p, sleeve, hand, thick, cuff)
+        if not p.temple:
+            near_arm(c, p, sleeve, hand, thick, cuff)
         return
     x, y, w, h = p.torso
     if p.clap and p.dir == "frente":                              # palmas na frente do peito
@@ -532,6 +539,8 @@ def arms(c, p, sleeve, hand, thick=2, cuff=None):
     out = 1 if p.dash else 0
     for ax, dy, light, weapon, up in ((x - thick - out, p.arm_a, 24, False, p.raise_a),
                                       (x + w + out, p.arm_b + p.reach_dy, -30, True, p.raise_b)):
+        if weapon and p.temple:                  # esse braço vai na têmpora (temple_arm, por cima da cabeça)
+            continue
         if up:                                                     # braço levantado acima da cabeça
             top = y - 6
             sh = ax
@@ -561,6 +570,34 @@ def arms(c, p, sleeve, hand, thick=2, cuff=None):
         c.px(ax + (0 if light > 0 else thick - 1), hy + 1, shade(hand, -30))
         if weapon:
             c.hand = (ax + thick / 2, hy + 1)
+
+
+def temple_arm(c, p, sleeve, hand, thick=2, cuff=None):
+    """Braço com os dedos na têmpora, como quem lê mentes (desenhado depois da cabeça).
+    De frente/costas é o braço da direita da imagem; de lado, o da frente."""
+    x, y, w, h = p.torso
+    hx, hy, hw, hh = p.head
+    if p.side:
+        sx = x + w // 2 - 1
+        ex, ey = x + w + 2, y + 3                # cotovelo para a frente
+        tx, ty = hx + 4, hy + 5                  # dedos na têmpora, logo abaixo da peça do capacete
+        c.line(sx, y + 1, ex, ey, sleeve, thick)
+        c.line(ex, ey, tx + 1, ty + 2, sleeve, 2)
+        c.rect(sx, y + 1, 1, 2, shade(sleeve, 24))
+    else:
+        sx = x + w
+        ex, ey = sx + 3, y + 3                   # cotovelo aberto para fora
+        tx, ty = hx + hw - 1, hy + 5
+        c.line(sx, y + 1, ex, ey, sleeve, thick)
+        c.line(ex, ey, tx + 1, ty + 2, sleeve, 2)
+        c.rect(sx, y, thick, 1, shade(sleeve, 18))
+    if cuff:
+        c.rect(tx + 1, ty + 2, 2, 1, cuff)
+    c.rect(tx, ty, 2, 2, hand)
+    c.px(tx, ty - 1, hand)                       # dedos esticados
+    c.px(tx + 1, ty + 1, shade(hand, -30))
+    c.hand = (tx + 1, ty)
+    c.temple_done = True
 
 
 def near_arm(c, p, sleeve, hand, thick=2, cuff=None):
@@ -3711,6 +3748,139 @@ def iara(p):
     return c
 
 
+# ── Marião (psicóloga da turma; a skin rara sai com o cupom dela) ──
+
+MARIAO_SKIN = (214, 164, 128)
+MARIAO_HAIR, MARIAO_HAIR_END = (64, 40, 30), (140, 96, 60)   # castanho escuro com luzes caramelo nas pontas
+MARIAO_PSI = (255, 236, 140)
+
+
+def _mariao_hair_back(c, p):
+    """Cabelo comprido atrás do corpo (de frente e de lado; de costas ele vai por cima, em _mariao_hair_top)."""
+    hx, hy, hw, hh = p.head
+    top, end = MARIAO_HAIR, MARIAO_HAIR_END
+    if p.side:
+        back = 1 if p.wave < 0 or p.dash else 0
+        c.rect(hx - 1 - back, hy + 2, 4, 11, top)
+        c.rect(hx - 1 - back, hy + 13, 3, 2, end)
+        c.px(hx - back, hy + 15, shade(end, -20))
+    elif p.dir == "frente":
+        c.rect(hx - 1, hy + 3, 1, 9, top)                       # aparece por fora dos ombros
+        c.rect(hx + hw, hy + 3, 1, 9, top)
+        c.px(hx - 1, hy + 12, end)
+        c.px(hx + hw, hy + 12, end)
+
+
+def _mariao_hair_top(c, p):
+    hx, hy, hw, hh = p.head
+    top, end = MARIAO_HAIR, MARIAO_HAIR_END
+    hi, lo = shade(top, 34), shade(top, -26)
+    if p.dir == "costas":
+        c.rect(hx, hy, hw, hh - 2, top)
+        c.rect(hx + 1, hy + 1, hw - 3, 1, hi)
+        c.rect(hx + hw // 2, hy, 1, hh - 2, lo)                 # risca do meio
+        c.rect(hx, hy + hh - 4, hw, 8, top)                      # comprido nas costas, luzes nas pontas
+        c.rect(hx + hw // 2, hy + hh - 2, 1, 6, lo)
+        c.rect(hx + 1, hy + hh + 4, hw - 2, 2, end)
+        c.rect(hx + 2, hy + hh + 6, hw - 4, 1, shade(end, -24))
+        c.px(hx + 2 + p.wave, hy + hh + 6, end)
+        return
+    c.rect(hx, hy - 1, hw, 3, top)
+    c.rect(hx + 1, hy - 1, hw - 2, 1, hi)
+    if p.dir == "frente":
+        c.px(hx + hw // 2, hy - 1, lo)                           # risca do meio
+        c.px(hx + hw // 2, hy, lo)
+        c.rect(hx + 1, hy + 2, 2, 1, top)
+        c.rect(hx + hw - 3, hy + 2, 2, 1, top)
+        for sx in (hx - 1, hx + hw - 1):                        # mechas da frente até os ombros
+            c.rect(sx, hy + 1, 2, 8, top)
+            c.rect(sx, hy + 9, 2, 2, end)
+            c.px(sx + (1 if sx < hx else 0), hy + 10, shade(end, 26))
+        c.px(hx - 1, hy + 3, hi)
+    else:
+        c.rect(hx, hy, 5, hh - 1, top)
+        c.rect(hx + 5, hy + 2, 2, 1, top)
+        c.px(hx + 2, hy + 4, lo)
+        c.rect(hx + 1, hy + 9, 3, 1, shade(top, 10))
+
+
+def _mariao_face(c, p):
+    hx, hy, hw, hh = p.head
+    lips, lash = (198, 92, 110), shade(MARIAO_HAIR, -10)
+    eyes(c, p)
+    if p.dir == "frente":
+        c.px(hx + 1, hy + 4, lash)                                # cílios
+        c.px(hx + hw - 2, hy + 4, lash)
+        if p.hurt:
+            mouth(c, p, MARIAO_SKIN)
+        else:
+            c.rect(hx + 4, hy + 8, 2, 1, lips)
+        c.px(hx - 1, hy + 7, GOLD_EARRING)                       # brincos dourados
+        c.px(hx + hw, hy + 7, GOLD_EARRING)
+    else:
+        c.px(hx + hw - 2, hy + 4, lash)
+        c.px(hx + hw - 2, hy + 8, lips)
+        c.px(hx + 3, hy + 8, GOLD_EARRING)
+    blush(c, p, (226, 136, 130))
+
+
+GOLD_EARRING = (232, 196, 96)
+
+
+def mariao(p):
+    """Marião: a psicóloga da turma — cabelo longo castanho com luzes, sobretudo claro sobre a blusa
+    lilás com o broche Ψ, caneta no bolso, calça escura e prancheta na mão livre."""
+    c = Canvas()
+    skin = MARIAO_SKIN
+    coat, coat_d = uni(p, (236, 234, 240)), uni(p, (200, 198, 212), "dark")
+    blouse, pants, shoes = (118, 86, 160), (58, 56, 76), (60, 40, 40)
+    x, y, w, h = p.torso
+    _mariao_hair_back(c, p)
+    legs(c, p, pants, shoes)
+    far_arm(c, p, coat, skin)
+    torso(c, p, coat)
+    if p.dir == "frente":
+        c.rect(x + 3, y, w - 6, h, blouse)                       # blusa lilás por dentro do sobretudo aberto
+        c.px(x + 3, y, shade(blouse, 30))
+        c.px(x + 4, y + 2, MARIAO_PSI)                          # broche Ψ
+        c.rect(x - 1, y + h, 3, 4, coat)                         # barra do sobretudo longo
+        c.rect(x + w - 2, y + h, 3, 4, coat_d)
+        c.rect(x - 1, y + h + 3, 3, 1, shade(coat, -22))
+        c.px(x + 1, y + 4, shade(coat, -30))                     # bolso com a caneta
+        c.px(x + 1, y + 3, (60, 110, 200))
+    elif p.side:
+        c.rect(x - 1, y + h, w + 1, 4, coat)
+        c.rect(x - 1, y + h + 3, w + 1, 1, shade(coat, -22))
+        c.rect(x + w - 1, y, 1, h, blouse)
+    else:
+        c.rect(x - 1, y + h, w + 2, 4, coat_d)
+        c.rect(x + w // 2, y + 3, 1, h + 1, shade(coat, -26))   # abertura atrás
+    arms(c, p, coat, skin, cuff=uni(p, (214, 212, 222), "dark"))
+    if p.dir == "frente" and p.kind in ("parado", "andar", "espera", "dano", "psi", "psi_andar") and not p.raise_a:
+        c.rect(x - 4, y + 4, 4, 5, (164, 116, 70))               # prancheta na mão livre
+        c.rect(x - 3, y + 5, 2, 3, (248, 248, 242))
+        c.px(x - 3, y + 4, (190, 190, 200))
+    head(c, p, skin)
+    _mariao_hair_top(c, p)
+    if p.dir != "costas":
+        _mariao_face(c, p)
+    return c
+
+
+# mão na têmpora com o Capacete Psi vestido (só dos heróis; vêm depois das outras na folha)
+PSI_POSES = (("psi", 2), ("psi_andar", 8))
+
+
+def draw_pose(draw_char, pose):
+    """Desenha o quadro; na pose da têmpora, o braço da arma vai por cima da cabeça no fim."""
+    c = draw_char(pose)
+    args = getattr(c, "temple_args", None)
+    if pose.temple and args and not getattr(c, "temple_done", False):
+        sleeve, hand, thick, cuff = args
+        temple_arm(c, pose, sleeve, hand, thick, cuff)
+    return c
+
+
 # ── catálogo ──────────────────────────────────
 # nome → (desenho, largo, cores que acendem de vermelho na alma corrompida)
 CHARACTERS = {
@@ -3766,9 +3936,11 @@ CHARACTERS = {
     "popup_iara": (popup_iara, False, []),
     "projetor": (projetor, False, []),
     "arquivo_aco": (arquivo_aco, False, []),
+    # personagem secreta (cupom)
+    "mariao": (mariao, False, [EYE, WHITE]),
 }
 HEROES = ("guerreiro", "atirador", "tanque", "ninja", "velocista", "aryel", "fantasma", "tita", "pirata", "geada",
-          "faisca", "trovao", "ginga", "matador", "cauanzera", "albeguinio", "borba", "paredao")
+          "faisca", "trovao", "ginga", "matador", "cauanzera", "albeguinio", "borba", "paredao", "mariao")
 KIT_DIR = OUT / "uniformes"
 VARIANTS = ("borba_exo", "albeguinio_adm", "cauanzera_ti")   # não são personagens, mas também ganham uniforme (futebol)
 
@@ -3801,34 +3973,37 @@ def build_sheet(name, kit=None):
     detail = 2 if name in HD else 1
     probe = draw_char(Pose("frente", "parado", 0, wide, kit))
     w, h = probe.w, probe.h
-    poses = SHEET_POSES + (SPORT_POSES if name in HEROES or name in VARIANTS else ())
+    hero = name in HEROES or name in VARIANTS
+    poses = SHEET_POSES + (SPORT_POSES + PSI_POSES if hero else ())
     columns = [(kind, i) for kind, n in poses for i in range(n)]
     drawn = {}
     for direction in SHEET_DIRECTIONS:
         if direction == "esquerda":
             continue
         for col, (kind, i) in enumerate(columns):
-            canvas = draw_char(Pose(direction, kind, i, wide, kit))
+            canvas = draw_pose(draw_char, Pose(direction, kind, i, wide, kit))
             if detail > 1:
-                guide = draw_char(Pose(direction, kind, i, wide)) if kit else None
+                guide = draw_pose(draw_char, Pose(direction, kind, i, wide)) if kit else None
                 img = hd_frame(canvas, glow, guide)
             else:
                 img = canvas.finish()
-            drawn[direction, col] = (img, canvas.hand)
-    side, top = _overflow([img for img, _ in drawn.values()], w * detail, h * detail, MARGIN * detail)
+            pose = Pose(direction, kind, i, wide, kit)
+            drawn[direction, col] = (img, canvas.hand, (pose.head[0] + pose.head[2] / 2, pose.head[1]))
+    side, top = _overflow([img for img, _, _ in drawn.values()], w * detail, h * detail, MARGIN * detail)
     cw, ch = w * detail + 2 * side, h * detail + top
     crop = pygame.Rect(MARGIN * detail - side, MARGIN * detail - top, cw, ch)
     sheet = pygame.Surface((cw * len(columns), ch * len(SHEET_DIRECTIONS)), pygame.SRCALPHA)
-    hands = {}
+    hands, heads = {}, {}
     for row, direction in enumerate(SHEET_DIRECTIONS):
         if direction == "esquerda":
             continue
-        hands[direction] = []
+        hands[direction], heads[direction] = [], []
         for col in range(len(columns)):
-            img, hand = drawn[direction, col]
+            img, hand, crown = drawn[direction, col]
             sheet.blit(img, (col * cw, row * ch), crop)
             hx, hy = hand or (w / 2, h / 2)
             hands[direction].append([round(hx * detail + side, 1), round(hy * detail + top, 1)])
+            heads[direction].append([round(crown[0] * detail + side, 1), round(crown[1] * detail + top, 1)])
     # esquerda = direita espelhada
     right, left = SHEET_DIRECTIONS.index("direita"), SHEET_DIRECTIONS.index("esquerda")
     for col in range(len(columns)):
@@ -3836,6 +4011,8 @@ def build_sheet(name, kit=None):
         sheet.blit(pygame.transform.flip(cell, True, False), (col * cw, left * ch))
     info = {"cell": [cw, ch], "poses": [list(p) for p in poses], "hand": hands,
             "eyes": [list(g) for g in glow]}
+    if hero:
+        info["head"] = heads                         # topo da cabeça (o capacete vai aí)
     if detail > 1:
         info["detail"] = detail
     return sheet, info

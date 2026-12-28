@@ -12,6 +12,22 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.75.0": [
+        {"title": "CHEGOU A MARIÃO", "scene": "modos", "tv": "mariao", "lines": [
+            "Personagem nova na turma: a Marião, a psicóloga. Joga em todos os modos, liberada desde o começo.",
+            "TRIDENTE PSI de perto, comprido e forte. CAPACETE PSI de longe: segure para carregar a onda mental.",
+            "A onda deixa lento; com meia carga inverte o controle; cheia trava 1 s e deixa 3 s sem atacar.",
+        ]},
+        {"title": "SESSÃO: A SUPORTE DA TURMA", "scene": "modos", "tv": "mariao", "lines": [
+            "A habilidade dela é a SESSÃO: ela e os amigos perto ficam mais fortes, mais rápidos e curam um pouco.",
+            "No futebol e no basquete vira SESSÃO EM GRUPO (o time todo arranca); no tênis, HIPNOSE; no 1 x 1 do basquete, ULTRA HIPNOSE.",
+            "Empreendedora: na loja da fase, tudo sai 15% mais barato para ela.",
+        ]},
+        {"title": "CUPOM NOVO NA LOJA DE CACOS", "scene": "loja", "tv": "mariao", "lines": [
+            "Tem cupom novo: ele dá 1000 cacos e a skin rara MARIÃO MENTE SUPREMA, de capa, tiara psi e macacão roxo.",
+            "Qual é o cupom? Pergunte para quem sabe.",
+        ]},
+    ],
     "1.74.0": [
         {"title": "O ESTÁDIO SOUL STRIKE", "scene": "modos", "tv": "futebol_estadio", "lines": [
             "Antes do primeiro apito do futebol, o drone desce sobre um estádio em 3D, lotado, com telão e traves de verdade.",
