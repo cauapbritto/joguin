@@ -36,6 +36,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* Safari não aumenta o texto ao girar */
 html, body {
   height: 100%;
   color: var(--bone);
@@ -489,7 +490,7 @@ body.locked .opt { opacity: .55; }
 
 /* ── botões em arco (posição calculada no controller.js conforme a tela) ──
    O desenho fica dentro da bolinha; o nome vai embaixo, em 8 px, sempre legível. */
-#btn-zone { position: absolute; right: 0; top: 52px; bottom: 0; width: 48%; touch-action: none; }
+#btn-zone { position: absolute; right: env(safe-area-inset-right); top: 52px; bottom: env(safe-area-inset-bottom); width: 48%; touch-action: none; }
 .pad-set { display: none; }
 .pad-set.on { display: block; }
 .pb {
@@ -613,7 +614,7 @@ body.soccer #stick-stamina { opacity: 1; }
 /* ── AJUSTES DO CONTROLE (CONFIGURAR HUD) ── */
 .pb, #stick-base { opacity: var(--hud-op, 1); }
 body.lefty #stick-zone { left: auto; right: 0; }
-body.lefty #btn-zone { right: auto; left: 0; }
+body.lefty #btn-zone { right: auto; left: env(safe-area-inset-left); }
 body.lefty .hint { left: auto; right: var(--pad); }
 body.lefty #stick-base { left: auto; right: calc(var(--pad) + 30px); }
 #hud-bar {
