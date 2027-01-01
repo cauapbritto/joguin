@@ -12,6 +12,14 @@ from . import __version__, settings
 from .updater import parse_version
 
 NEWS = {
+    "1.75.1": [
+        {"title": "CONTROLE FIRME NO IPHONE", "scene": "modos", "lines": [
+            "No Safari do iPhone e do iPad, os botões do controle não crescem nem encolhem mais quando a barra do navegador aparece.",
+            "Dois polegares juntos ou o toque duplo no ATACAR não dão mais zoom na página.",
+            "Os botões ficam longe do entalhe e da barrinha de baixo da tela.",
+            "Dica: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Aberto por lá, o controle fica em tela cheia, sem barra.",
+        ]},
+    ],
     "1.75.0": [
         {"title": "CHEGOU A MARIÃO", "scene": "modos", "tv": "mariao", "lines": [
             "Personagem nova na turma: a Marião, a psicóloga. Joga em todos os modos, liberada desde o começo.",

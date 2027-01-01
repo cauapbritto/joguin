@@ -252,10 +252,21 @@
     b.style.setProperty("--is", (size >= 96 ? 48 : 32) + "px");
   }
 
+  // Safari (iPhone/iPad) mostra e esconde as barras no meio do jogo e manda "resize" a cada
+  // pedacinho da animação: a altura mudava e os botões cresciam e encolhiam embaixo do dedo.
+  // Agora o tamanho só muda quando a tela gira (largura nova); com a barra aberta vale a maior altura.
+  var stableW = 0, stableH = 0;
+  function stableHeight() {
+    var w = window.innerWidth, h = window.innerHeight;
+    if (Math.abs(w - stableW) > 40) { stableW = w; stableH = h; }
+    else stableH = Math.max(stableH, h);
+    return stableH;
+  }
+
   function layoutButtons() {
     var zr = btnZone.getBoundingClientRect();
     if (!zr.width || !zr.height) return;
-    var vh = window.innerHeight;
+    var vh = stableHeight();
     var big = clamp(vh * 0.31, 84, 128);
     document.querySelectorAll(".pad-set").forEach(function (set) {
       var hasOuter = !!set.querySelector('.pb:not(.hidden)[data-pos="ww"], .pb:not(.hidden)[data-pos="nn"]');
@@ -316,8 +327,14 @@
       });
     });
   }
-  window.addEventListener("resize", layoutButtons);
+  var layoutTimer = null;          // junta a rajada de "resize" do Safari numa arrumação só
+  function layoutSoon() {
+    clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(layoutButtons, 120);
+  }
+  window.addEventListener("resize", layoutSoon);
   window.addEventListener("orientationchange", function () { setTimeout(layoutButtons, 250); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", layoutSoon);
 
   var fingers = {};       // dedo → botão que ele está segurando
   var holdCount = {};     // ação → quantos dedos estão nela
@@ -489,6 +506,19 @@
 
   document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  // Safari ignora o user-scalable=no: dois polegares mexendo viravam "pinça" e o toque duplo
+  // rápido no ATACAR dava zoom na página. Aqui o Safari não pode dar zoom.
+  ["gesturestart", "gesturechange", "gestureend"].forEach(function (t) {
+    document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  var lastTouchEnd = 0;
+  document.addEventListener("touchend", function (e) {
+    var now = Date.now();
+    var onPad = document.body.classList.contains("in-pad") && !document.body.classList.contains("editing");
+    if (onPad && now - lastTouchEnd < 350) e.preventDefault();     // toque duplo no controle não vira zoom
+    lastTouchEnd = now;
+  }, { passive: false });
+  document.addEventListener("dblclick", function (e) { e.preventDefault(); });
   document.addEventListener("visibilitychange", function () { if (document.hidden) releaseAll(); });
   window.addEventListener("pagehide", releaseAll);
 
